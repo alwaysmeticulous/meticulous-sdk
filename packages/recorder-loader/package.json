@@ -23,7 +23,7 @@
     "@alwaysmeticulous/sdk-bundles-api": "workspace:*"
   },
   "devDependencies": {
-    "tsdown": "^0.21.7"
+    "tsdown": "^0.23.7"
   },
   "author": {
     "name": "The Meticulous Team",

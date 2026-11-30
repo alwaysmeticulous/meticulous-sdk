@@ -1,5 +1,21 @@
 # @alwaysmeticulous/debug-workspace
 
+## 3.14.1
+
+### Patch Changes
+
+- Updated dependencies [[`ebbc88f`](https://github.com/alwaysmeticulous/meticulous/commit/ebbc88f9fa172219229c4173758fe6b8e9853bb8)]:
+  - @alwaysmeticulous/client@3.14.1
+  - @alwaysmeticulous/downloading-helpers@3.14.1
+
+## 3.14.0
+
+### Patch Changes
+
+- Updated dependencies [[`2000f09`](https://github.com/alwaysmeticulous/meticulous/commit/2000f09673b96d6089a4c2a58ee0844c1811d4a0), [`3faeb3e`](https://github.com/alwaysmeticulous/meticulous/commit/3faeb3e0e625e0dd3d2f7b593be914a330ff99c3), [`b7cb1c8`](https://github.com/alwaysmeticulous/meticulous/commit/b7cb1c8b7a3f84288effdeef3c1b2d9039234fe9), [`2f2d6d3`](https://github.com/alwaysmeticulous/meticulous/commit/2f2d6d3182d05559035f710be5ab0b7ac50ffe12), [`d982743`](https://github.com/alwaysmeticulous/meticulous/commit/d982743b2eb5204595d48824688ad438fc65b67b), [`2193dd3`](https://github.com/alwaysmeticulous/meticulous/commit/2193dd38c315ff5b123e587fc840b8ad07d71b54), [`7e2348c`](https://github.com/alwaysmeticulous/meticulous/commit/7e2348c8cda17b546bd6a226570d3f47efe50585), [`3e9c3a6`](https://github.com/alwaysmeticulous/meticulous/commit/3e9c3a66eb9daffda8014d6afbf52aa293120470), [`0ad569b`](https://github.com/alwaysmeticulous/meticulous/commit/0ad569b7ca9e10c9cad9998a248126ed3d842790)]:
+  - @alwaysmeticulous/client@3.14.0
+  - @alwaysmeticulous/downloading-helpers@3.14.0
+
 ## 3.13.0
 
 ### Patch Changes

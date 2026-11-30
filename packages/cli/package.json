@@ -1,6 +1,6 @@
 {
   "name": "@alwaysmeticulous/cli",
-  "version": "3.13.0",
+  "version": "3.14.1",
   "description": "The Meticulous CLI",
   "license": "ISC",
   "main": "dist/index.js",
@@ -30,6 +30,7 @@
     "depcheck": "depcheck --ignore-patterns=dist"
   },
   "devDependencies": {
+    "@alwaysmeticulous/agent-swarm-relay-protocol": "workspace:*",
     "@alwaysmeticulous/agent-traces": "workspace:*",
     "@alwaysmeticulous/api": "workspace:*",
     "@alwaysmeticulous/browser-installer": "workspace:*",
@@ -38,6 +39,7 @@
     "@alwaysmeticulous/common": "workspace:*",
     "@alwaysmeticulous/debug-workspace": "workspace:*",
     "@alwaysmeticulous/downloading-helpers": "workspace:*",
+    "@alwaysmeticulous/local-source": "workspace:*",
     "@alwaysmeticulous/record": "workspace:*",
     "@alwaysmeticulous/remote-replay-launcher": "workspace:*",
     "@alwaysmeticulous/replay-debugger-ui": "workspace:*",
@@ -56,7 +58,9 @@
     "yaml": "^2.9.0",
     "yargs": "^17.5.1",
     "@types/inquirer": "^8.2.12",
+    "@types/ws": "^8.18.1",
     "@types/yargs": "^17.0.10",
+    "ws": "^8.20.1",
     "loglevel": "^1.8.0",
     "vitest": "catalog:",
     "esbuild": "^0.25.4",

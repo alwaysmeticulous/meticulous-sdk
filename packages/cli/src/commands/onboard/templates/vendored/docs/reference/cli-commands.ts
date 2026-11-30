@@ -1,6 +1,7 @@
 import {
   AGENT_SWARM_DOCS_URL,
   AGENTS_CLI_COMMANDS_URL,
+  CI_OIDC_AUTHENTICATION_URL,
   FAQ_AND_TROUBLESHOOTING_URL,
   GITHUB_ACTIONS_SETUP_URL,
 } from "src/lib/utils/internal-urls/docs-urls.utils";
@@ -193,13 +194,6 @@ npx @alwaysmeticulous/cli ci upload-assets \\
 
 ### Required Flags
 
-#### \`--apiToken\`
-
-**Type**: String
-**Description**: Your Meticulous API token
-
----
-
 #### \`--appDirectory\`
 
 **Type**: String (path)
@@ -216,6 +210,13 @@ npx @alwaysmeticulous/cli ci upload-assets \\
 ---
 
 ### Optional Flags
+
+#### \`--apiToken\`
+
+**Type**: String
+**Description**: Your Meticulous API token. Optional when using [CI OIDC authentication](${CI_OIDC_AUTHENTICATION_URL}) (GitHub Actions \`id-token: write\` or \`METICULOUS_OIDC_TOKEN\`) or when \`METICULOUS_API_TOKEN\` is set.
+
+---
 
 #### \`--commitSha\`
 
@@ -332,15 +333,6 @@ npx @alwaysmeticulous/cli ci upload-asset-chunk \\
 
 ### Required Flags
 
-#### \`--apiToken\`
-
-**Type**: String
-**Description**: Your Meticulous API token
-
-**Note**: Can also be set via \`METICULOUS_API_TOKEN\` environment variable.
-
----
-
 #### \`--chunkName\`
 
 **Type**: String
@@ -378,6 +370,13 @@ npx @alwaysmeticulous/cli ci upload-asset-chunk \\
 ---
 
 ### Optional Flags
+
+#### \`--apiToken\`
+
+**Type**: String
+**Description**: Your Meticulous API token. Optional when using [CI OIDC authentication](${CI_OIDC_AUTHENTICATION_URL}) or when \`METICULOUS_API_TOKEN\` is set.
+
+---
 
 #### \`--chunkAssetsDirectoryPrefix\`
 
@@ -450,13 +449,6 @@ npx @alwaysmeticulous/cli ci run-with-uploaded-asset-chunks \\
 
 ### Required Flags
 
-#### \`--apiToken\`
-
-**Type**: String
-**Description**: Your Meticulous API token
-
----
-
 #### \`--assetReferencesManifest\`
 
 **Type**: String (path)
@@ -478,6 +470,13 @@ npx @alwaysmeticulous/cli ci run-with-uploaded-asset-chunks \\
 ---
 
 ### Optional Flags
+
+#### \`--apiToken\`
+
+**Type**: String
+**Description**: Your Meticulous API token. Optional when using [CI OIDC authentication](${CI_OIDC_AUTHENTICATION_URL}) or when \`METICULOUS_API_TOKEN\` is set.
+
+---
 
 #### \`--commitSha\`
 
@@ -889,15 +888,6 @@ npx @alwaysmeticulous/cli ci prepare \\
 
 ### Required Flags
 
-#### \`--apiToken\`
-
-**Type**: String
-**Description**: Your Meticulous API token
-
----
-
-### Required Flags
-
 #### \`--triggerScript\`
 
 **Type**: String
@@ -906,6 +896,13 @@ npx @alwaysmeticulous/cli ci prepare \\
 ---
 
 ### Optional Flags
+
+#### \`--apiToken\`
+
+**Type**: String
+**Description**: Your Meticulous API token. Optional when using [CI OIDC authentication](${CI_OIDC_AUTHENTICATION_URL}) or when \`METICULOUS_API_TOKEN\` is set.
+
+---
 
 #### \`--headCommit\`
 
@@ -940,13 +937,6 @@ npx @alwaysmeticulous/cli ci label-commit \\
 
 ### Required Flags
 
-#### \`--apiToken\`
-
-**Type**: String
-**Description**: Your Meticulous API token
-
----
-
 #### \`--labels\`
 
 **Type**: String (list)
@@ -955,6 +945,13 @@ npx @alwaysmeticulous/cli ci label-commit \\
 ---
 
 ### Optional Flags
+
+#### \`--apiToken\`
+
+**Type**: String
+**Description**: Your Meticulous API token. Optional when using [CI OIDC authentication](${CI_OIDC_AUTHENTICATION_URL}) or when \`METICULOUS_API_TOKEN\` is set.
+
+---
 
 #### \`--commitSha\`
 
@@ -1071,15 +1068,19 @@ npx @alwaysmeticulous/cli ci upload-assets \\
 
 ### CI Integration
 
-#### GitHub Actions
+#### GitHub Actions (OIDC)
+
+With a GitHub Actions trust policy enabled and \`permissions: id-token: write\` on the job, omit \`--apiToken\`:
 
 \`\`\`yaml
 - name: Run Meticulous tests
-  run: |
-    npx @alwaysmeticulous/cli ci upload-assets \\
-      --apiToken="\${{ secrets.METICULOUS_API_TOKEN }}" \\
-      --appDirectory="dist"
+  run: npx @alwaysmeticulous/cli ci upload-assets --appDirectory="dist"
+  # Required only when multiple Meticulous projects share this repository:
+  # env:
+  #   METICULOUS_PROJECT: "my-org/my-project"
 \`\`\`
+
+See [Keyless CI Authentication (OIDC)](${CI_OIDC_AUTHENTICATION_URL}) for details, or pass \`--apiToken="\${{ secrets.METICULOUS_API_TOKEN }}"\` to use a static API token instead.
 
 #### GitLab CI
 
@@ -1191,9 +1192,11 @@ Upload sizes and part-by-part progress are not included in the JSON. Pass \`--lo
 
 ### "API token required"
 
-**Cause**: No API token provided
+**Cause**: No static API token was provided and CI OIDC authentication was not available or rejected
 
-**Solution**: Pass \`--apiToken\` or set \`METICULOUS_API_TOKEN\` env var
+**Solution**:
+- **GitHub Actions (recommended):** Grant \`permissions: id-token: write\`, ensure a CI OIDC trust policy is enabled in **Settings → API tokens**, and set \`METICULOUS_PROJECT="organization/project"\` if multiple projects share the repository (see [Keyless CI Authentication (OIDC)](${CI_OIDC_AUTHENTICATION_URL})).
+- **Static token:** Pass \`--apiToken\` or set the \`METICULOUS_API_TOKEN\` environment variable.
 
 ---
 

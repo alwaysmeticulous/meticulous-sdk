@@ -1,5 +1,19 @@
 # @alwaysmeticulous/backend-recorder-launcher
 
+## 3.14.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @alwaysmeticulous/downloading-helpers@3.14.1
+
+## 3.14.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @alwaysmeticulous/downloading-helpers@3.14.0
+
 ## 3.13.0
 
 ### Patch Changes

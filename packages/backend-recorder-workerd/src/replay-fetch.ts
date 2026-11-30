@@ -226,7 +226,7 @@ export const buildMockResponse = (mock: {
 const servedBody = (mock: {
   body: string;
   bodyEncoding?: BodyEncoding;
-}): string | Uint8Array =>
+}): string | Uint8Array<ArrayBuffer> =>
   mock.bodyEncoding === BODY_ENCODING_BASE64
-    ? decodeBodyBytes(mock.body, mock.bodyEncoding)
+    ? new Uint8Array(decodeBodyBytes(mock.body, mock.bodyEncoding))
     : mock.body;

@@ -59,6 +59,8 @@ export const DETECT_DIFFS_LOCALLY_URL = "/docs/how-to/detect-diffs-locally";
 
 export const PREPARE_FOR_TESTS_URL = "/docs/how-to/prepare-for-tests";
 
+export const CI_OIDC_AUTHENTICATION_URL = "/docs/how-to/ci-oidc-authentication";
+
 export const METICULOUS_WINDOW_OBJECT_URL =
   "/docs/how-to/window-meticulous-object";
 
@@ -249,6 +251,8 @@ export const ADDITIONAL_GUIDES = {
 export const ADDITIONAL_GUIDES_URL = "/docs/additional-guides";
 
 export const CRITICAL_FLOWS_URL = "/docs/additional-guides/critical-flows";
+
+export const CRITICAL_FLOWS_WHO_DECIDES_URL = `${CRITICAL_FLOWS_URL}#choose-who-decides-when-a-flow-fails`;
 
 export const USE_CUSTOM_EVENT_API_URL = "/docs/how-to/use-custom-event-api";
 

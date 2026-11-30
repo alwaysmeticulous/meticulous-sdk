@@ -12,7 +12,7 @@ import {
 } from "../css-sourcemap-tailwind";
 import type { RawSourceMap } from "../css-sourcemap-types";
 
-const map = (sources: string[], mappings = "AAAA"): RawSourceMap => ({
+const map = (sources: string[], mappings = "AAAA") => ({
   version: 3,
   sources,
   mappings,
@@ -94,7 +94,10 @@ describe("interceptTailwindSourcemaps", () => {
         handler(_code: string, id: string) {
           return {
             code: ".hero{color:red}",
-            map: map(["/repo/src/hero.css", id.split("?")[0] ?? id]),
+            map: {
+              names: [],
+              ...map(["/repo/src/hero.css", id.split("?")[0] ?? id]),
+            },
           };
         },
       },
@@ -107,7 +110,7 @@ describe("interceptTailwindSourcemaps", () => {
       throw new Error("expected an object transform hook");
     }
     await transform.handler.call(
-      {},
+      {} as never,
       "@import 'tailwindcss';",
       "/repo/src/styles.css?transform-only",
     );
@@ -126,11 +129,17 @@ describe("interceptTailwindSourcemaps", () => {
       name: "@tailwindcss/vite:generate:build",
       transform(_code: string, id: string) {
         if (id.includes("?url")) {
-          return { code: "export default '/styles.css'", map: map([id]) };
+          return {
+            code: "export default '/styles.css'",
+            map: { names: [], ...map([id]) },
+          };
         }
         return {
           code: ".hero{color:red}",
-          map: map(["/repo/src/hero.css", "/repo/src/styles.css"]),
+          map: {
+            names: [],
+            ...map(["/repo/src/hero.css", "/repo/src/styles.css"]),
+          },
         };
       },
     };
@@ -141,8 +150,12 @@ describe("interceptTailwindSourcemaps", () => {
     if (typeof transform !== "function") {
       throw new Error("expected a function transform hook");
     }
-    await transform.call({}, "", "/repo/src/styles.css?url");
-    await transform.call({}, "", "/repo/src/styles.css?transform-only");
+    await transform.call({} as never, "", "/repo/src/styles.css?url");
+    await transform.call(
+      {} as never,
+      "",
+      "/repo/src/styles.css?transform-only",
+    );
 
     expect(
       lookupPreprocessorMap(stash, "/repo/src/styles.css")?.sources,

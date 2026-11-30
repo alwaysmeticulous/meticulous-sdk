@@ -1,7 +1,11 @@
 import * as http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { type MeticulousExecutionContext, withMeticulous } from "../index";
+import {
+  type MeticulousExecutionContext,
+  type MeticulousWorkerHandler,
+  withMeticulous,
+} from "../index";
 import type {
   BindingRequestEvent,
   CaptureEvent,
@@ -149,7 +153,7 @@ const callThroughHandler = async (
   invoke: (env: TestEnv) => Promise<Response>,
   requestInit?: { sessionId?: string; skipBindings?: readonly string[] },
 ): Promise<Response> => {
-  const handler = withMeticulous(
+  const handler: MeticulousWorkerHandler<TestEnv> = withMeticulous(
     { fetch: (_request: Request, handlerEnv: TestEnv) => invoke(handlerEnv) },
     requestInit?.skipBindings
       ? { skipBindings: requestInit.skipBindings }

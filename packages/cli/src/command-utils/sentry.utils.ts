@@ -22,13 +22,17 @@ export const setOptions: (options: unknown) => void = (options) => {
   Sentry.setContext("invoke-options", options as Record<string, unknown>);
 };
 
+/**
+ * A handler may resolve to an exit code, for commands whose result (not just
+ * success or an error) decides it.
+ */
 export const wrapHandler = function wrapHandler_<T>(
-  handler: (args: T) => Promise<void>,
+  handler: (args: T) => Promise<void | number>,
   options: { structuredErrors?: boolean } = {},
 ): (args: T) => Promise<void> {
   return async (args: T) => {
     await handler(args)
-      .then(async () => {
+      .then(async (exitCode) => {
         const currentSpan = Sentry.getActiveSpan();
         if (currentSpan) {
           currentSpan.setStatus({ code: 1 });
@@ -38,7 +42,7 @@ export const wrapHandler = function wrapHandler_<T>(
 
         // This is required: otherwise the process will hang for a while,
         // presumably waiting on some setTimeout to trigger
-        process.exit(0);
+        process.exit(typeof exitCode === "number" ? exitCode : 0);
       })
       .catch(async (error) => {
         const exitCode = reportHandlerError(error, {

@@ -75,7 +75,9 @@ export const createReplayTaggedConsoleMethod =
  */
 export const installReplayLogTagging = (
   methods = console as unknown as Record<ConsoleMethodName, ConsoleLogMethod>,
-  holder = globalThis as typeof globalThis & {
+  holder: {
+    [CONSOLE_TAGGING_INSTALLED]?: boolean;
+  } = globalThis as typeof globalThis & {
     [CONSOLE_TAGGING_INSTALLED]?: boolean;
   },
 ): void => {

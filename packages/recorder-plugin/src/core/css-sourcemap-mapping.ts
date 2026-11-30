@@ -68,11 +68,19 @@ export const buildConcatenatedSourcemap = (
             if (segment.length < 4) {
               continue;
             }
+            const [generatedCol, srcIdx, originalLine, originalCol] = segment;
+            if (
+              srcIdx === undefined ||
+              originalLine === undefined ||
+              originalCol === undefined
+            ) {
+              continue;
+            }
             addSegment(line + index, [
-              shift(index, segment[0]),
-              remapped[segment[1]] ?? 0,
-              segment[2],
-              segment[3],
+              shift(index, generatedCol),
+              remapped[srcIdx] ?? 0,
+              originalLine,
+              originalCol,
             ]);
             mappedLines.add(index);
           }

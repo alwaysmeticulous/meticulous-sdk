@@ -134,9 +134,13 @@ const findOwnCssAsset = (
   }
 
   // Vite names a chunk's own CSS asset after the chunk.
-  const own = importedCss.filter((fileName) =>
-    bundle[fileName]?.names?.includes(`${chunk.name}.css`),
-  );
+  const own = importedCss.filter((fileName) => {
+    const entry = bundle[fileName];
+    return (
+      entry?.type === "asset" &&
+      (entry.names ?? []).includes(`${chunk.name}.css`)
+    );
+  });
   return own.length === 1 ? own[0] : null;
 };
 

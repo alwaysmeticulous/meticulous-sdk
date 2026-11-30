@@ -1,7 +1,11 @@
 import * as http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { type MeticulousExecutionContext, withMeticulous } from "../index";
+import {
+  type MeticulousExecutionContext,
+  type MeticulousWorkerHandler,
+  withMeticulous,
+} from "../index";
 import {
   type AgentSwarmTestingPassthroughReport,
   AGENT_SWARM_TESTING_RUN_ID_ENV_KEY,
@@ -181,25 +185,26 @@ const callWorker = async ({
   body: string;
   shimVersion: string | null;
 }> => {
-  const handler = withMeticulous({
-    fetch: async () => {
-      const upstream = await fetch(`${upstreamUrl}/items`, {
-        method: requestBody === undefined ? "GET" : "POST",
-        ...(requestBody === undefined ? {} : { body: requestBody }),
-        ...(passthroughHeader
-          ? { headers: { [METICULOUS_PASSTHROUGH_HEADER]: "true" } }
-          : {}),
-      });
-      const text = await upstream.text();
-      return new Response(text, {
-        status: upstream.status,
-        headers: {
-          "x-upstream-content-type":
-            upstream.headers.get("content-type") ?? "none",
-        },
-      });
-    },
-  });
+  const handler: MeticulousWorkerHandler<Record<string, string>> =
+    withMeticulous({
+      fetch: async () => {
+        const upstream = await fetch(`${upstreamUrl}/items`, {
+          method: requestBody === undefined ? "GET" : "POST",
+          ...(requestBody === undefined ? {} : { body: requestBody }),
+          ...(passthroughHeader
+            ? { headers: { [METICULOUS_PASSTHROUGH_HEADER]: "true" } }
+            : {}),
+        });
+        const text = await upstream.text();
+        return new Response(text, {
+          status: upstream.status,
+          headers: {
+            "x-upstream-content-type":
+              upstream.headers.get("content-type") ?? "none",
+          },
+        });
+      },
+    });
 
   const env: Record<string, string> = {
     [AGENT_SWARM_TESTING_SIDECAR_URL_ENV_KEY]: interceptorUrlEnv,
@@ -295,7 +300,7 @@ describe("withMeticulous in agent-swarm-testing mode", () => {
     await close(closedServer);
 
     await expect(
-      withMeticulous({
+      withMeticulous<MeticulousWorkerHandler<Record<string, string>>>({
         fetch: async () => fetch(`${closedUrl}/unreachable`),
       }).fetch(
         new Request("http://worker.local/page", {
@@ -398,13 +403,14 @@ describe("withMeticulous in agent-swarm-testing mode", () => {
     // The fake interceptor also answers the replay handshake (found: true) and the replay
     // lookup (no-mock), so replay mode is fully available and must win.
     replayRoutesAvailable = true;
-    const handler = withMeticulous({
-      fetch: async () => {
-        const upstream = await fetch(`${upstreamUrl}/items`);
-        const text = await upstream.text();
-        return new Response(text);
-      },
-    });
+    const handler: MeticulousWorkerHandler<Record<string, string>> =
+      withMeticulous({
+        fetch: async () => {
+          const upstream = await fetch(`${upstreamUrl}/items`);
+          const text = await upstream.text();
+          return new Response(text);
+        },
+      });
 
     await expect(
       handler.fetch(

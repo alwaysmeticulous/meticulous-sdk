@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type MeticulousExecutionContext,
+  type MeticulousWorkerHandler,
   getMeticulousSessionId,
   withMeticulous,
 } from "../index";
@@ -167,7 +168,7 @@ const callWorker = async ({
   clockNow: number;
   shimVersion: string | null;
 }> => {
-  const handler = withMeticulous({
+  const handler: MeticulousWorkerHandler<never> = withMeticulous({
     fetch: async () => {
       const upstream = await fetch(`${upstreamUrl}/items`, {
         method: requestBody === undefined ? "GET" : "POST",
@@ -241,7 +242,7 @@ describe("withMeticulous in replay mode", () => {
   });
 
   it("forwards the inbound virtual-time header on outbound lookups", async () => {
-    const handler = withMeticulous({
+    const handler: MeticulousWorkerHandler<never> = withMeticulous({
       fetch: async () => {
         const response = await fetch(`${upstreamUrl}/items`);
         await response.text();
@@ -494,7 +495,7 @@ describe("withMeticulous in replay mode", () => {
       bodyEncoding: "base64",
       headers: { "content-type": "application/gzip" },
     });
-    const handler = withMeticulous({
+    const handler: MeticulousWorkerHandler<never> = withMeticulous({
       fetch: async () => {
         const upstream = await fetch(`${upstreamUrl}/archive`);
         return new Response(await upstream.arrayBuffer(), {
@@ -527,7 +528,7 @@ describe("withMeticulous in replay mode", () => {
    * It does, because the id the runner injects here is the one the page adopted then.
    */
   it("reports the replayed session's id to an app that renders it", async () => {
-    const handler = withMeticulous({
+    const handler: MeticulousWorkerHandler<never> = withMeticulous({
       fetch: () => Promise.resolve(new Response(getMeticulousSessionId())),
     });
 

@@ -1,6 +1,6 @@
 import { cpSync, writeFileSync } from "node:fs";
 import { builtinModules, createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { BUNDLED_ASSETS } from "./bundle-assets.mjs";
@@ -84,6 +84,31 @@ if (unresolvedImports.length > 0) {
   throw new Error(
     `CLI bundle has unresolved runtime imports:\n${unresolvedImports
       .map(({ path, kind }) => `  ${path} (${kind})`)
+      .join("\n")}`,
+  );
+}
+
+// The CLI is published, so it must not ship code from private workspace
+// packages, above all @alwaysmeticulous/agentic-session-generation-worker,
+// which holds the Agent swarm prompts. Only meticulous has a private packages/
+// next to public_packages/; meticulous-sdk mirrors public_packages/ as its own
+// packages/, so this check must not run there.
+const workspaceDir = dirname(packageRoot);
+const privatePackagesDir =
+  basename(workspaceDir) === "public_packages"
+    ? join(workspaceDir, "..", "packages") + sep
+    : null;
+const privateInputs =
+  privatePackagesDir == null
+    ? []
+    : Object.keys(result.metafile.inputs).filter((input) =>
+        resolve(packageRoot, input).startsWith(privatePackagesDir),
+      );
+
+if (privateInputs.length > 0) {
+  throw new Error(
+    `CLI bundle includes code from private packages/:\n${privateInputs
+      .map((input) => `  ${input}`)
       .join("\n")}`,
   );
 }

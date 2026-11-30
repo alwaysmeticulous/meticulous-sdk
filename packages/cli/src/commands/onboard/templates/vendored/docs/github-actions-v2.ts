@@ -1,6 +1,7 @@
 import { METICULOUS_SUPPORT_EMAIL } from "src/lib/next/next.constants";
 import {
   BRANCHES_REQUIRED_TO_RUN_ON_URL,
+  CI_OIDC_AUTHENTICATION_URL,
   ENABLE_SOURCE_COVERAGE_URL,
   MAKE_CHECK_BLOCKING_URL,
   ONBOARDING_GUIDE_URL,
@@ -122,11 +123,17 @@ In this guide, we'll show you how to set up Meticulous to run in your CI system.
 
 If you haven't already connected this repository in [Connect your repository](${ONBOARDING_GUIDE_URL}#1-connect-your-repository), visit [${METICULOUS_GITHUB_APP_INSTALL_URL}](${METICULOUS_GITHUB_APP_INSTALL_URL}) to install our GitHub App.
 
-## 2. Add your Meticulous API token as a secret to your GitHub repository
+## 2. Enable keyless CI authentication (OIDC)
 
-Select the project below that contains the sessions you wish to simulate, copy
-and paste the API token, and add it to your GitHub repository as a secret named
-\`METICULOUS_API_TOKEN\`:
+The Meticulous GitHub Actions authenticate with GitHub Actions OIDC by default when your workflow grants \`id-token: write\`, so you do not need to store a static \`METICULOUS_API_TOKEN\` secret in GitHub:
+
+- **New GitHub.com projects:** The default GitHub Actions trust policy is enabled automatically when an organization owner creates the project or links a GitHub.com repository.
+- **Existing projects (or projects linked by a non-owner):** Open [Settings → API tokens](https://app.meticulous.ai/settings?page=api-tokens) in the Meticulous dashboard and click **Enable GitHub Actions OIDC** under **CI OIDC trust policies** if not already enabled.
+
+See [Keyless CI Authentication (OIDC)](${CI_OIDC_AUTHENTICATION_URL}) for trust policy restrictions, monorepo configuration, and GitHub Enterprise Server setup.
+
+{% expand title="Alternative: Authenticate with a static METICULOUS_API_TOKEN secret" %}
+If you prefer a static project API token (for example, on GitHub Enterprise Server without a custom OIDC issuer), select the project below, copy the API token, and add it to your GitHub repository as a secret named \`METICULOUS_API_TOKEN\`, then pass \`api-token: \${{ secrets.METICULOUS_API_TOKEN }}\` to the Meticulous action steps:
 
 {% code_with_project_selector %}
 METICULOUS_API_TOKEN:
@@ -135,7 +142,6 @@ METICULOUS_API_TOKEN:
 
 *Be very careful with this API token, since it allows the holder access to your recorded sessions.*
 
-{% expand title="How do I add it as a secret to my GitHub repository?" %}
 Open your repo and go to the settings tab:
 
 ![Settings tab](https://assets.meticulous.ai/docs/repo-settings-tab.png)
@@ -148,7 +154,7 @@ And click the new repository secret button:
 
 ![New repository secret button](https://assets.meticulous.ai/docs/new-repo-secret-button.png)
 
-Name the secret \`METICULOUS_API_TOKEN\`, and paste in the API token you copied from the previous step, and click add secret:
+Name the secret \`METICULOUS_API_TOKEN\`, paste in the API token you copied above, and click add secret:
 
 ![Add secret](https://assets.meticulous.ai/docs/new-secret-screen.png)
 {% /expand %}
@@ -182,10 +188,11 @@ ${workflowShared}
       - name: Run Meticulous tests
         uses: ${GITHUB_ACTION_UPLOAD_ASSETS_NAME}@v1
         with:
-          api-token: \${{ secrets.METICULOUS_API_TOKEN }}
           # TODO: Update the directory path below to match your app's build output directory
           # For example, if you're using Vite, this is typically "dist"
           app-directory: "dist"
+          # Required only when multiple Meticulous projects share this repository:
+          # project: "my-org/my-project"
 \`\`\`
 
 ${STATIC_ASSET_URLS_WARNING}
@@ -230,8 +237,9 @@ ${workflowShared}
       - name: Run Meticulous tests
         uses: ${GITHUB_ACTION_UPLOAD_CONTAINER_NAME}@v1
         with:
-          api-token: \${{ secrets.METICULOUS_API_TOKEN }}
           image-tag: my-app:\${{ env.METICULOUS_COMMIT_SHA }}
+          # Required only when multiple Meticulous projects share this repository:
+          # project: "my-org/my-project"
           # Optional inputs:
           container-port: 1234
           # METICULOUS_BUILD is also passed at runtime so server-side code (e.g.
@@ -247,28 +255,27 @@ ${STATIC_ASSET_URLS_WARNING}
 
 If you hit any issues then email [${METICULOUS_SUPPORT_EMAIL}](mailto:${METICULOUS_SUPPORT_EMAIL}) and we'll help you get set up.
 
-{% expand title="Naming workflows, jobs and secrets in a monorepo (recommended)" %}
+{% expand title="Naming workflows and projects in a monorepo (recommended)" %}
 
 If your repository only ever ships one frontend, the generic names from the example
-above (\`.github/workflows/meticulous.yaml\`, workflow \`name: Meticulous\`,
-\`METICULOUS_API_TOKEN\` secret) are fine and you can skip this section.
+above (\`.github/workflows/meticulous.yaml\`, workflow \`name: Meticulous\`, and automatic
+project detection) are fine and you can skip this section.
 
 If your repository is a monorepo with more than one frontend, **or might host another
 Meticulous-tested frontend later**, per-app naming from the start makes future expansion
 painless: a second project can be added side-by-side without renaming the existing
-workflow file, job, or repository secret. The convention costs nothing on day one and
-keeps later additions contained to a new file.
+workflow file or job. When multiple Meticulous projects share one repository, pass
+\`project: "<org>/<project>"\` on each Meticulous step so OIDC authentication targets the
+right project.
 
 Two pieces of identity drive everything:
 
 - **\`<app-kebab>\`** — lowercase hyphenated, usually the last path segment of the
   app you're onboarding (e.g. an app at \`apps/dashboard\` becomes \`dashboard\`). Used
   in the workflow filename, the workflow \`name:\`, and the job \`name:\`.
-- **\`<APP_SLUG>\`** — the same identity as \`SCREAMING_SNAKE_CASE\` (e.g. \`dashboard\`
-  becomes \`DASHBOARD\`, \`marketing-site\` becomes \`MARKETING_SITE\`). Used in the GitHub
-  repository secret name and every \`secrets.*\` expression that reads it. A second
-  Meticulous project on the same monorepo later picks a different \`<APP_SLUG>\`, so
-  the two never collide.
+- **\`<org>/<project>\`** — your Meticulous organization and project name (for example,
+  \`my-org/dashboard\`). Passed to \`project:\` on each Meticulous action step, or via
+  \`METICULOUS_PROJECT\` for direct CLI steps.
 
 The convention we recommend:
 
@@ -277,16 +284,15 @@ The convention we recommend:
 | New workflow file | \`.github/workflows/meticulous-<app-kebab>.yml\` | \`.github/workflows/meticulous.yaml\` |
 | Workflow YAML top-level \`name:\` | \`Meticulous (<app-kebab>)\` | bare \`Meticulous\` |
 | Job \`name:\` (\`jobs.<id>.name\`) | \`Meticulous (<app-kebab>)\` | bare \`Meticulous\` |
-| GitHub repository secret | \`METICULOUS_API_TOKEN_<APP_SLUG>\` | bare \`METICULOUS_API_TOKEN\` |
-| YAML reference to the API token | \`\${{ secrets.METICULOUS_API_TOKEN_<APP_SLUG> }}\` | \`\${{ secrets.METICULOUS_API_TOKEN }}\` |
+| Action \`project:\` input (OIDC) | \`"<org>/<project>"\` | omitting \`project:\` when multiple projects share the repo |
 
 We also recommend scoping the workflow to the selected app's directory (and the
 shared UI libraries it imports) using \`paths:\` filters on both \`push\` and
 \`pull_request\` triggers, so the workflow only runs on commits that actually touch
 the relevant code.
 
-Pulling those together for an app at \`apps/dashboard\` (so \`<app-kebab>\` is
-\`dashboard\` and \`<APP_SLUG>\` is \`DASHBOARD\`):
+Pulling those together for an app at \`apps/dashboard\` (where \`<app-kebab>\` is
+\`dashboard\` and the Meticulous project is \`my-org/dashboard\`):
 
 \`\`\`yaml
 # .github/workflows/meticulous-dashboard.yml
@@ -312,6 +318,7 @@ on:
 permissions:
   actions: write
   contents: read
+  id-token: write
   issues: write
   pull-requests: write
   statuses: read
@@ -327,7 +334,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-${workflowEnsureBaseAndCheckout(`\${{ secrets.METICULOUS_API_TOKEN_DASHBOARD }}`)}
+${workflowEnsureBaseAndCheckout("my-org/dashboard")}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -338,29 +345,28 @@ ${workflowEnsureBaseAndCheckout(`\${{ secrets.METICULOUS_API_TOKEN_DASHBOARD }}`
           METICULOUS_BUILD: "true"
       - uses: ${GITHUB_ACTION_UPLOAD_ASSETS_NAME}@v1
         with:
-          api-token: \${{ secrets.METICULOUS_API_TOKEN_DASHBOARD }}
+          project: "my-org/dashboard"
           app-directory: "apps/dashboard/dist"
 \`\`\`
 
 When a second app on the same monorepo is later onboarded to Meticulous, copy this
 file to \`meticulous-<other-app-kebab>.yml\` and substitute the second app's
-\`<app-kebab>\` and \`<APP_SLUG>\` — the existing workflow stays untouched.
+\`<app-kebab>\` and \`project:\` value — the existing workflow stays untouched.
 
-If a CLI step in the workflow reads \`$METICULOUS_API_TOKEN\` directly (for example a
-script that calls \`npx @alwaysmeticulous/cli\` outside the action), re-expose the
-suffixed secret under the bare environment-variable name on that job or step:
+If a CLI step in the workflow runs \`npx @alwaysmeticulous/cli\` directly outside the
+action, set \`METICULOUS_PROJECT\` on that job or step:
 
 \`\`\`yaml
 jobs:
   test:
     # ...
     env:
-      METICULOUS_API_TOKEN: \${{ secrets.METICULOUS_API_TOKEN_<APP_SLUG> }}
+      METICULOUS_PROJECT: "my-org/dashboard"
 \`\`\`
 
-The GitHub repository secret name and every \`\${{ secrets.* }}\` expression still use
-the suffixed form; only the in-job environment variable is re-exposed under the
-generic name.
+If you are using static API tokens instead of OIDC, name each GitHub repository secret
+\`METICULOUS_API_TOKEN_<APP_SLUG>\` (for example \`METICULOUS_API_TOKEN_DASHBOARD\`) so
+multiple projects never collide.
 
 {% /expand %}
 
@@ -511,7 +517,7 @@ ${linkGitLabInstructions}
 ## 2. Add your Meticulous API token as a CI/CD variable
 
 Select the project below that contains the sessions you wish to simulate, copy and paste the API token, and add it to your GitLab project
-as a CI/CD variable named \`METICULOUS_API_TOKEN\`:
+as a CI/CD variable named \`METICULOUS_API_TOKEN\` (or configure keyless OIDC via a custom trust policy and GitLab \`id_tokens\` in [Keyless CI Authentication (OIDC)](${CI_OIDC_AUTHENTICATION_URL})):
 
 {% code_with_project_selector %}
 METICULOUS_API_TOKEN:

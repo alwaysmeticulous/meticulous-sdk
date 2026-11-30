@@ -10,6 +10,7 @@ import {
   getDeploymentSourceMapArtifactDownloadUrl,
   getDeploymentSourceMapMappingArtifact,
   requestDeploymentSourceMapArtifactUpload,
+  requestDeploymentSourceMapArtifactUploads,
   triggerDeploymentSourceMapIngestion,
 } from "../project-deployments.api";
 
@@ -244,6 +245,30 @@ describe("requestDeploymentSourceMapArtifactUpload", () => {
     expect(client.post).toHaveBeenCalledWith(
       "project-deployments/deployment-1/source-map-mapping-artifact-upload-url",
       { sourceMapSha256: "a".repeat(64), size: 123 },
+    );
+  });
+});
+
+describe("requestDeploymentSourceMapArtifactUploads", () => {
+  it("posts every map's size and hash to the batched endpoint", async () => {
+    const client = {
+      post: vi
+        .fn()
+        .mockResolvedValue({ data: { uploadUrls: ["https://signed"] } }),
+    };
+    const artifacts = [{ sourceMapSha256: "a".repeat(64), size: 123 }];
+
+    await expect(
+      requestDeploymentSourceMapArtifactUploads({
+        client: client as unknown as MeticulousClient,
+        projectDeploymentId: "deployment-1",
+        artifacts,
+      }),
+    ).resolves.toEqual({ uploadUrls: ["https://signed"] });
+
+    expect(client.post).toHaveBeenCalledWith(
+      "project-deployments/deployment-1/source-map-mapping-artifact-upload-urls",
+      { artifacts },
     );
   });
 });

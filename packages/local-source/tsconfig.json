@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    /* Projects */
+    "tsBuildInfoFile": "tsconfig.tsbuildinfo",
+    /* Modules */
+    "rootDir": "./src",
+    "types": ["node"],
+    /* Emit */
+    "outDir": "./dist"
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist"]
+}

@@ -8,7 +8,7 @@ const transform = (
   code: string,
   id: string,
   ssr = true,
-) => plugin.transform?.(code, id, { ssr });
+) => plugin.transform?.call(undefined, code, id, { ssr });
 
 const APP = `
 export function handler(flag) {
@@ -212,9 +212,14 @@ describe("meticulousCoverage line fidelity", () => {
     const plugin = meticulousCoverage({ onWarning: (m) => warnings.push(m) });
     const { code } = stripHeader(SOURCE, "/repo/src/handle.ts");
 
-    const result = plugin.transform?.(code, "/repo/src/handle.ts", {
-      ssr: true,
-    });
+    const result = plugin.transform?.call(
+      undefined,
+      code,
+      "/repo/src/handle.ts",
+      {
+        ssr: true,
+      },
+    );
 
     expect(linesOf(result!.code)).toEqual([2, 2, 3, 3, 5, 5]);
     plugin.buildEnd?.();

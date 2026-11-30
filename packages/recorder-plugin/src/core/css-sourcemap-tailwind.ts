@@ -139,14 +139,15 @@ const wrapTransform = (
     return;
   }
   if (typeof transform === "function") {
+    const originalTransform = transform as TransformFn;
     plugin.transform = function (
       this: unknown,
       code: string,
       id: string,
       options?: unknown,
     ) {
-      return tapMap(transform.call(this, code, id, options), id, onMap);
-    };
+      return tapMap(originalTransform.call(this, code, id, options), id, onMap);
+    } as typeof plugin.transform;
     return;
   }
   if (
@@ -163,7 +164,7 @@ const wrapTransform = (
     options?: unknown,
   ) {
     return tapMap(handler.call(this, code, id, options), id, onMap);
-  };
+  } as typeof transform.handler;
 };
 
 const tapMap = (

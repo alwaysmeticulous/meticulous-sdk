@@ -87,6 +87,16 @@ export interface RequestDeploymentSourceMapArtifactUploadResponse {
   uploadUrl: string;
 }
 
+export interface RequestDeploymentSourceMapArtifactUploadsParams {
+  projectDeploymentId: string;
+  artifacts: { size: number; sourceMapSha256: string }[];
+}
+
+export interface RequestDeploymentSourceMapArtifactUploadsResponse {
+  /** One presigned PUT URL per requested artifact, in request order. */
+  uploadUrls: string[];
+}
+
 export interface TriggerDeploymentSourceMapIngestionParams extends ProjectIdentifier {
   deploymentUploadId: string;
 }
@@ -391,6 +401,25 @@ export const requestDeploymentSourceMapArtifactUpload = async ({
     await client.post<RequestDeploymentSourceMapArtifactUploadResponse>(
       `project-deployments/${projectDeploymentId}/source-map-mapping-artifact-upload-url`,
       body,
+    );
+  return data;
+};
+
+/**
+ * Batched {@link requestDeploymentSourceMapArtifactUpload} for source maps:
+ * presigns up to 100 maps in one request.
+ */
+export const requestDeploymentSourceMapArtifactUploads = async ({
+  client,
+  projectDeploymentId,
+  artifacts,
+}: RequestDeploymentSourceMapArtifactUploadsParams & {
+  client: MeticulousClient;
+}): Promise<RequestDeploymentSourceMapArtifactUploadsResponse> => {
+  const { data } =
+    await client.post<RequestDeploymentSourceMapArtifactUploadsResponse>(
+      `project-deployments/${projectDeploymentId}/source-map-mapping-artifact-upload-urls`,
+      { artifacts },
     );
   return data;
 };

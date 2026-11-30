@@ -4,6 +4,10 @@
     // The imported SDK packages use ES2022 features (e.g. `new Error(msg, { cause })`),
     // so they need a higher target/lib than the monorepo's ES2020 default.
     "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    // Kept explicit here so the mirrored `alwaysmeticulous/meticulous-sdk` repo
+    // builds on TS 7 without rewriting its root `tsconfig.base.json`.
+    "moduleResolution": "bundler",
+    "types": ["*"]
   }
 }

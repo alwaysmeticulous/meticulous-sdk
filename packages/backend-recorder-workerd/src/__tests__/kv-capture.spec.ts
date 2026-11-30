@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   MAX_BODY_CAPTURE_SIZE,
   type MeticulousExecutionContext,
+  type MeticulousWorkerHandler,
   withMeticulous,
 } from "../index";
 import type {
@@ -174,7 +175,7 @@ const callThroughHandler = async (
   requestInit?: { sessionId?: string; skipBindings?: readonly string[] },
 ): Promise<unknown> => {
   let handlerResult: unknown;
-  const handler = withMeticulous(
+  const handler: MeticulousWorkerHandler<TestEnv> = withMeticulous(
     {
       fetch: async (_request: Request, handlerEnv: TestEnv) => {
         handlerResult = await invoke(handlerEnv);

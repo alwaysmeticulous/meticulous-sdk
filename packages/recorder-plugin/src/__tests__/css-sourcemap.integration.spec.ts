@@ -878,6 +878,7 @@ describe("CSS sourcemap plugin integration", () => {
             code: combined,
             map: {
               version: 3,
+              names: [],
               sources: [strippedHero, file],
               mappings: encode([
                 [[0, 0, 0, 0]],

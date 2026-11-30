@@ -16,6 +16,7 @@ import { agentSwarmRunCaseCommand } from "./agent-swarm-run-case.command";
 import { agentSwarmRunCommand } from "./agent-swarm-run.command";
 import { agentSwarmRunsCommand } from "./agent-swarm-runs.command";
 import { agentSwarmSetupBlockersCommand } from "./agent-swarm-setup-blockers.command";
+import { swarmLocalCommand } from "./swarm-local/swarm-local.command";
 import { testRunsCommand } from "./test-runs.command";
 import { submitFeedbackCommand } from "./submit-feedback.command";
 import { testRunCheckCommand } from "./test-run-check.command";
@@ -74,6 +75,7 @@ export const agentCommand: CommandModule = {
       .command(agentSwarmRunCommand)
       .command(agentSwarmRunCaseCommand)
       .command(agentSwarmSetupBlockersCommand)
+      .command(swarmLocalCommand)
       .command(testRunsCommand)
       .command(testRunStatsCommand)
       .command(projectDailyStatsCommand)

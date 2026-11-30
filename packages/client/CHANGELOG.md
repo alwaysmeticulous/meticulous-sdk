@@ -1,5 +1,35 @@
 # @alwaysmeticulous/client
 
+## 3.14.1
+
+### Patch Changes
+
+- [#19679](https://github.com/alwaysmeticulous/meticulous/pull/19679) [`ebbc88f`](https://github.com/alwaysmeticulous/meticulous/commit/ebbc88f9fa172219229c4173758fe6b8e9853bb8) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - `meticulous agent swarm-local` shows any warnings the backend returns when it creates the run, such as a run started with a project API token not getting the project's shared login settings. The client adds `warnings` to `CreateConnectedAgentSwarmRunResponse`.
+
+## 3.14.0
+
+### Minor Changes
+
+- [#19491](https://github.com/alwaysmeticulous/meticulous/pull/19491) [`3faeb3e`](https://github.com/alwaysmeticulous/meticulous/commit/3faeb3e0e625e0dd3d2f7b593be914a330ff99c3) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - Connected Agent swarm runs: `AgenticRunMetadata.executionEnvironment` may be `"connected"`, with `local` describing such runs too.
+
+- [#19490](https://github.com/alwaysmeticulous/meticulous/pull/19490) [`b7cb1c8`](https://github.com/alwaysmeticulous/meticulous/commit/b7cb1c8b7a3f84288effdeef3c1b2d9039234fe9) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - Add `meticulous agent swarm-local`, a hidden preview command that runs Agent swarm in the cloud against an app served on this machine. `--appUrl` must be on localhost, a `*.localhost` name, 127.0.0.1 or `[::1]`. It checks the login, project and app first, creates a connected run, then serves the run's source requests from the local checkout and forwards the cloud browser's connections to the app's port and each `--allowPort` (loopback only, plus `--allowHost` names that resolve to loopback) until the run ends. It exits 0 when every flow passed, 1 when any failed, 2 when any was blocked, the run didn't finish or it couldn't start yet (another connected run starting on the project, a connected-run limit reached, or the service briefly unavailable), and 3 for usage and preflight errors; `--json` prints the final summary on stdout. The client adds `createConnectedAgentSwarmRun`; local-source adds `fileChangesLookupToJson` and `fileChangesLookupFromJson`.
+
+- [#19483](https://github.com/alwaysmeticulous/meticulous/pull/19483) [`2f2d6d3`](https://github.com/alwaysmeticulous/meticulous/commit/2f2d6d3182d05559035f710be5ab0b7ac50ffe12) Thanks [@linpengzhang](https://github.com/linpengzhang)! - `AgenticRunCaseAdoption` gains an optional `testcaseId` naming the saved testcase a case started from, and its `runId` and `caseIndex` become optional because a case adopted from a saved testcase may not come from an earlier run. Results from cases adopted from an earlier run's case still set both; a consumer that reads `runId` or `caseIndex` should handle them being absent when `testcaseId` is set.
+
+- [#19620](https://github.com/alwaysmeticulous/meticulous/pull/19620) [`2193dd3`](https://github.com/alwaysmeticulous/meticulous/commit/2193dd38c315ff5b123e587fc840b8ad07d71b54) Thanks [@linpengzhang](https://github.com/linpengzhang)! - Add `getAgenticLoginSeed`, extend `AgenticResultArtifactKind` with `"login_seed"`, and accept an optional `signal` on `requestAgenticResultUpload`.
+
+### Patch Changes
+
+- [#19538](https://github.com/alwaysmeticulous/meticulous/pull/19538) [`2000f09`](https://github.com/alwaysmeticulous/meticulous/commit/2000f09673b96d6089a4c2a58ee0844c1811d4a0) Thanks [@alexivanov](https://github.com/alexivanov)! - Report the external hosts Agent swarm's egress policy blocked on purpose: `AgenticRunEvidence.blockedHosts` and `AgentSwarmRunEvidence.blockedHosts` (with the new `AgenticRunBlockedHost` and `AgenticRunBlockedResourceKind` types), and `runEvidence.blockedHosts[i]` lines in `meticulous agent agent-swarm-run-case`.
+
+- [#19587](https://github.com/alwaysmeticulous/meticulous/pull/19587) [`d982743`](https://github.com/alwaysmeticulous/meticulous/commit/d982743b2eb5204595d48824688ad438fc65b67b) Thanks [@sesajad](https://github.com/sesajad)! - Add `AgenticRunProjectFilesUsage` (with `AgenticRunProjectFilesCase`, `AgenticRunProjectFilesRun` and `AgenticRunProjectFilesDiscovery`), the version 2 shape of an Agent swarm run's `project-files-usage.json`.
+
+- [#17618](https://github.com/alwaysmeticulous/meticulous/pull/17618) [`7e2348c`](https://github.com/alwaysmeticulous/meticulous/commit/7e2348c8cda17b546bd6a226570d3f47efe50585) Thanks [@narobertson42](https://github.com/narobertson42)! - Add `requestDeploymentSourceMapArtifactUploads`, which presigns a batch of deployment source maps in one request.
+
+- [#19604](https://github.com/alwaysmeticulous/meticulous/pull/19604) [`3e9c3a6`](https://github.com/alwaysmeticulous/meticulous/commit/3e9c3a66eb9daffda8014d6afbf52aa293120470) Thanks [@linpengzhang](https://github.com/linpengzhang)! - Allow `isAgenticRunCancelled` to take an optional `signal` that aborts the request.
+
+- [#19429](https://github.com/alwaysmeticulous/meticulous/pull/19429) [`0ad569b`](https://github.com/alwaysmeticulous/meticulous/commit/0ad569b7ca9e10c9cad9998a248126ed3d842790) Thanks [@linpengzhang](https://github.com/linpengzhang)! - Allow `isAgenticRunCancelled` to pass an optional worker `role` query parameter.
+
 ## 3.13.0
 
 ### Minor Changes

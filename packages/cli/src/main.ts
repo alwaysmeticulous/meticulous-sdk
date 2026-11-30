@@ -19,6 +19,8 @@ import {
   isStructuredCiJsonInvocation,
   printStructuredCiFailure,
 } from "./commands/ci/ci-command-result";
+import { SWARM_LOCAL_EXIT_CODES } from "./commands/agent/swarm-local/run-outcome";
+import { isSwarmLocalInvocation } from "./commands/agent/swarm-local/swarm-local.command";
 import { deprecatedAliases } from "./commands/deprecated-aliases";
 import {
   resolveJsonArgsTarget,
@@ -26,6 +28,9 @@ import {
 } from "./commands/schema.command";
 import { CliUserError } from "./utils/cli-user-error";
 import { setCliVersion } from "./utils/cli-version";
+
+const hasOwnVerboseFlag = (commandPath: Array<string | number>): boolean =>
+  isSwarmLocalInvocation(commandPath.map(String));
 
 const handleDataDir = (dataDir: string | null | undefined): void => {
   setMeticulousLocalDataDir(dataDir);
@@ -59,6 +64,13 @@ export const main = async (): Promise<void> => {
       initLogger().error(detail);
       printStructuredCiFailure(detail);
       process.exit(1);
+    });
+  } else if (isSwarmLocalInvocation(process.argv.slice(2))) {
+    // Its exit codes are a contract: argument errors are usage errors (3).
+    cli.fail((message, error, instance) => {
+      instance.showHelp("error");
+      console.error(`\n${message ?? error?.message ?? "Invalid arguments"}`);
+      process.exit(SWARM_LOCAL_EXIT_CODES.usage);
     });
   }
 
@@ -140,7 +152,7 @@ export const main = async (): Promise<void> => {
       // `agent` and `download` default --logLevel to "warn"; elsewhere --json
       // quietens progress logs unless --logLevel is passed.
       (argv) => {
-        if (argv.verbose === true) {
+        if (argv.verbose === true && !hasOwnVerboseFlag(argv._)) {
           logNotice("--verbose is deprecated; use --logLevel info instead.");
         }
         setLogLevel(

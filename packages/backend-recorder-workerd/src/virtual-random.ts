@@ -314,7 +314,7 @@ export const installVirtualRandom = (): void => {
       });
 
       Object.defineProperty(globalThis.crypto, "getRandomValues", {
-        value: <T extends ArrayBufferView>(array: T): T => {
+        value: <T extends ArrayBufferView<ArrayBuffer>>(array: T): T => {
           const draw = openSequence();
           if (draw === undefined) {
             return nativeGetRandomValues?.(array) ?? array;

@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type MeticulousExecutionContext,
+  type MeticulousWorkerHandler,
   getMeticulousSessionId,
   withMeticulous,
 } from "../index";
@@ -111,12 +112,16 @@ const makeCtx = (): MeticulousExecutionContext & {
   };
 };
 
-const eventsOfKind = (kind: CaptureEvent["kind"]): CaptureEvent[] =>
-  receivedEvents.filter((event) => event.kind === kind);
+const eventsOfKind = <K extends CaptureEvent["kind"]>(
+  kind: K,
+): Array<Extract<CaptureEvent, { kind: K }>> =>
+  receivedEvents.filter(
+    (event): event is Extract<CaptureEvent, { kind: K }> => event.kind === kind,
+  );
 
 describe("withMeticulous", () => {
   it("captures inbound and outbound requests with session correlation", async () => {
-    const handler = withMeticulous({
+    const handler: MeticulousWorkerHandler<never> = withMeticulous({
       fetch: async (request: Request) => {
         const upstream = await fetch(`${upstreamUrl}/items`, {
           method: "POST",
@@ -202,7 +207,7 @@ describe("withMeticulous", () => {
   });
 
   it("does not intercept anything without a sidecar URL", async () => {
-    const handler = withMeticulous({
+    const handler: MeticulousWorkerHandler<never> = withMeticulous({
       fetch: () => Promise.resolve(new Response("plain", { status: 200 })),
     });
     const ctx = makeCtx();
@@ -218,7 +223,7 @@ describe("withMeticulous", () => {
   });
 
   it("does not capture the shim's own requests to the sidecar", async () => {
-    const handler = withMeticulous({
+    const handler: MeticulousWorkerHandler<never> = withMeticulous({
       fetch: async () => {
         // An app request straight to the sidecar origin must not recurse.
         const health = await fetch(`${sidecarUrl}/v1/health`);
@@ -239,7 +244,7 @@ describe("withMeticulous", () => {
   });
 
   it("reports failed outbound fetches and rethrows", async () => {
-    const handler = withMeticulous({
+    const handler: MeticulousWorkerHandler<never> = withMeticulous({
       fetch: async () => {
         await fetch("http://127.0.0.1:1/unreachable");
         return new Response("unreachable ok");
@@ -274,7 +279,7 @@ describe("withMeticulous", () => {
   });
 
   it("reports inbound requests even when the app makes no outbound calls", async () => {
-    const handler = withMeticulous({
+    const handler: MeticulousWorkerHandler<never> = withMeticulous({
       fetch: () => Promise.resolve(new Response("static", { status: 203 })),
     });
     const ctx = makeCtx();
@@ -299,7 +304,9 @@ describe("withMeticulous", () => {
  */
 describe("withMeticulous provisional session ids", () => {
   /** The app the SSR render of a page would be: one upstream call, then HTML. */
-  const documentHandler = (options?: Parameters<typeof withMeticulous>[1]) =>
+  const documentHandler = (
+    options?: Parameters<typeof withMeticulous>[1],
+  ): MeticulousWorkerHandler<never> =>
     withMeticulous(
       {
         fetch: async () => {
@@ -443,7 +450,7 @@ describe("withMeticulous provisional session ids", () => {
   });
   it("records nothing for a health probe, including what it fans out to", async () => {
     let handlerRan = false;
-    const handler = withMeticulous({
+    const handler: MeticulousWorkerHandler<never> = withMeticulous({
       fetch: async () => {
         handlerRan = true;
         // A probe that does reach an upstream must not be recorded either: outside the
@@ -476,7 +483,7 @@ describe("withMeticulous provisional session ids", () => {
   const AGENT_FLUSH_URL = "http://127.0.0.1:8126/v0.4/traces";
 
   it("records nothing for an unattributable Datadog agent flush", async () => {
-    const handler = withMeticulous({
+    const handler: MeticulousWorkerHandler<never> = withMeticulous({
       fetch: async () => {
         // A tracer flushing on its own timer: the app's telemetry, with no session behind it.
         await fetch(AGENT_FLUSH_URL, {
@@ -501,7 +508,7 @@ describe("withMeticulous provisional session ids", () => {
   });
 
   it("still records a Datadog-shaped call a session made", async () => {
-    const handler = withMeticulous({
+    const handler: MeticulousWorkerHandler<never> = withMeticulous({
       fetch: async () => {
         await fetch(AGENT_FLUSH_URL, { method: "POST" }).catch(() => undefined);
         return new Response("ok");
@@ -524,7 +531,7 @@ describe("withMeticulous provisional session ids", () => {
   });
 
   it("still records a flush-shaped path on a port that is not the agent's", async () => {
-    const handler = withMeticulous({
+    const handler: MeticulousWorkerHandler<never> = withMeticulous({
       fetch: async () => {
         await fetch(`${upstreamUrl}/v0.4/traces`, { method: "POST" });
         return new Response("ok");
@@ -545,7 +552,7 @@ describe("withMeticulous provisional session ids", () => {
   });
 
   it("still records a session-tagged request on a probe path", async () => {
-    const handler = withMeticulous({
+    const handler: MeticulousWorkerHandler<never> = withMeticulous({
       fetch: (): Promise<Response> =>
         Promise.resolve(new Response('{"ok":true}')),
     });

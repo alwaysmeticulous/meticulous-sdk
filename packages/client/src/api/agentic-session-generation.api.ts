@@ -1,4 +1,5 @@
 import type { FlagOverrideInjectionRecord } from "@alwaysmeticulous/api";
+import { getErrorCode } from "@alwaysmeticulous/common";
 import { isFetchError, maybeEnrichFetchError } from "../errors";
 import type { MeticulousClient } from "../types/client.types";
 import type {
@@ -517,10 +518,16 @@ export type AgenticRunCaseRelevance = "high" | "medium" | "low";
  */
 export type AgenticCaseProvenance = "new" | "reused" | "repaired";
 
-/** The other pull request's case a case started from. */
+/**
+ * The earlier pull-request case or saved testcase a case started from. A saved
+ * testcase sets `testcaseId`, and sets `runId` and `caseIndex` only when it was
+ * admitted from an earlier run's case (a human-authored flow's testcase has
+ * neither). An earlier run's case always sets `runId` and `caseIndex`.
+ */
 export interface AgenticRunCaseAdoption {
-  runId: string;
-  caseIndex: number;
+  testcaseId?: string;
+  runId?: string;
+  caseIndex?: number;
   title: string;
   pullRequestNumber?: string;
   /** What the case agent changed from it, and why. */
@@ -610,6 +617,31 @@ export interface AgenticRunEvidence {
   backendFailureCount: number;
   /** Uncaught page errors and console errors/warnings, oldest first. */
   pageErrors: string[];
+  /**
+   * External hosts the run's egress policy refused on purpose, most refused
+   * first. Excludes calls no recording covered (a missing mock, reported as
+   * such) and fire-and-forget telemetry nothing on the page depends on.
+   */
+  blockedHosts?: AgenticRunBlockedHost[];
+}
+
+/** What the page asked a blocked host for, by Chromium resource type family. */
+export type AgenticRunBlockedResourceKind =
+  | "image"
+  | "media"
+  | "font"
+  | "stylesheet"
+  | "script"
+  | "data"
+  | "websocket"
+  | "document";
+
+/** One host the run's egress policy refused. */
+export interface AgenticRunBlockedHost {
+  /** `host[:port]`, never a path: a refused URL can carry an OAuth code. */
+  host: string;
+  kinds: AgenticRunBlockedResourceKind[];
+  count: number;
 }
 
 /** How a case run ended mechanically; the verdict is the case's `outcome`. */
@@ -1440,9 +1472,9 @@ export interface AgenticRunResultCase {
   /** Short human-readable name of the flow, unique within this run. */
   title: string;
   /**
-   * The case of another pull request's run this case started from, with what
-   * the case agent changed from it. Absent for a case written from scratch or
-   * inherited from an earlier run on this PR.
+   * The case of another pull request's run, or the saved testcase, this case
+   * started from, with what the case agent changed from it. Absent for a case
+   * written from scratch or inherited from an earlier run on this PR.
    */
   adoptedFrom?: AgenticRunCaseAdoption;
   /**
@@ -1711,9 +1743,10 @@ export interface AgentSwarmMemoryCandidate {
   dismissSelector?: string;
 }
 
-/** A memory entry (or `GUIDE.md`) that changed what an agent did, and how. */
+/** A memory entry (or `GUIDE.md`) that changed what an agent did. */
 export interface AgentSwarmMemoryUse {
   path: string;
+  /** One sentence on the work the entry saved the agent; older reports say how it was used. */
   how: string;
 }
 
@@ -1816,8 +1849,11 @@ export interface AgenticRunMetadata {
   /** Who served each agent role, when the run chose them per role (local runs). */
   models?: AgenticRunRoleModel[];
   /** Where the worker ran; absent on cluster runs reported before this field existed. */
-  executionEnvironment?: "cluster" | "local";
-  /** How a local run was set up; present only when `executionEnvironment` is `local`. */
+  executionEnvironment?: "cluster" | "local" | "connected";
+  /**
+   * How a local or connected run was set up; present only when
+   * `executionEnvironment` is `local` or `connected`.
+   */
   local?: AgenticRunLocalMetadata;
 }
 
@@ -1897,6 +1933,78 @@ export const createLocalAgentSwarmRun = async ({
     body,
   );
   return data;
+};
+
+export interface CreateConnectedAgentSwarmRunParams {
+  /** `org/name`, an id or a name; the caller's default project when omitted. */
+  projectId?: string;
+  /** The checked-out commit; uncommitted edits ride on top of it. */
+  commitSha: string;
+  /** The app as this machine serves it, e.g. `http://localhost:3000`. */
+  appUrl: string;
+  ssr?: boolean;
+  local: AgenticRunLocalMetadata;
+  /** Markdown instructions for the agent. */
+  instructions?: string;
+  /**
+   * An earlier connected run whose flows this one inherits, or `latest` for
+   * the newest successful connected run on the same branch.
+   */
+  continueFrom?: string;
+}
+
+export interface CreateConnectedAgentSwarmRunResponse {
+  agenticRunId: string;
+  /** The run's page in the web app. */
+  runUrl: string;
+  /** The relay's connect URL (`wss://…/v1/connect`). */
+  relayUrl: string;
+  /** Presented as `Authorization: Bearer` when dialling `relayUrl`. */
+  connectorToken: string;
+  connectorTokenExpiresAt: string;
+  organizationName: string;
+  projectName: string;
+  /** The run this one inherits from; absent when it starts fresh. */
+  baseRunId?: string;
+  /** Lines to show the user before the run starts; absent when none. */
+  warnings?: string[];
+}
+
+/**
+ * Starts an Agent swarm run whose worker runs in the Meticulous cloud and
+ * reaches this machine's app and checkout through the relay, by way of the
+ * returned connector token. Needs a project member's OAuth login, or a project
+ * API token on a project without enterprise-grade security.
+ */
+export const createConnectedAgentSwarmRun = async ({
+  client,
+  projectId,
+  ...body
+}: CreateConnectedAgentSwarmRunParams & {
+  client: MeticulousClient;
+}): Promise<CreateConnectedAgentSwarmRunResponse> => {
+  const { data } = await client.post<CreateConnectedAgentSwarmRunResponse>(
+    "agentic-session-generation/connected-runs",
+    body,
+    {
+      ...projectIdQuery(projectId),
+      // Every attempt the server receives creates a run, even one that then
+      // fails or times out, so only a connection that never opened is retried.
+      retry: { shouldRetry: isConnectionNeverOpenedError },
+    },
+  );
+  return data;
+};
+
+const CONNECTION_NEVER_OPENED_ERROR_CODES = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+
+const isConnectionNeverOpenedError = (error: unknown): boolean => {
+  const code = getErrorCode(error);
+  return code != null && CONNECTION_NEVER_OPENED_ERROR_CODES.has(code);
 };
 
 export type AgenticRunTraceEventKind =
@@ -2015,6 +2123,68 @@ export interface AgenticRunChecksBlob {
   }>;
 }
 
+/** How a case came to know a seeded export, before or without using it. */
+export type AgenticRunProjectFilesDiscovery =
+  /** Read any line of a file that exports, imports or lists (utils/index.ts) it. */
+  | "file"
+  /** Read a comment that names it. */
+  | "comment"
+  /** Read code that references it. */
+  | "usage"
+  /** Wrote a case module that references it. */
+  | "wrote";
+
+/** One `case__run` of a case, with the seeded exports its modules held. */
+export interface AgenticRunProjectFilesRun {
+  /** The run's `runStatus` (`completed`, `failed`, `invalid`, ...), or `error`. */
+  status: string;
+  /** Why an `invalid` run was rejected before the page ran. */
+  rejection?: string;
+  /** Export ids the case modules imported. */
+  imported: string[];
+  /** Export ids the case modules referenced beyond the import: the "used" set. */
+  used: string[];
+}
+
+export interface AgenticRunProjectFilesCase {
+  caseIndex: number;
+  title: string;
+  outcome?: AgenticRunResultCaseOutcome;
+  blockedBy?: AgenticRunBlockedBy;
+  setupIssueCategory?: AgenticRunSetupIssueCategory;
+  /** The case agent's active time and spend, from its trace usage. */
+  durationMs?: number;
+  costUsd?: number;
+  /** Per export id, every way the case discovered it. */
+  discovered: Record<string, AgenticRunProjectFilesDiscovery[]>;
+  /** In order; the last is the case's final run. */
+  runs: AgenticRunProjectFilesRun[];
+  /** `workdir__read` calls per seeded path. */
+  reads: Record<string, number>;
+  /** Failed runs whose output names each seeded util file. */
+  utilErrors: Record<string, number>;
+  moduleWrites: number;
+  /** Writes whose module still carries a `declare` statement. */
+  writesKeepingDeclarations: number;
+  /** Seconds from the case's start to its first `case__run`. */
+  firstRunSeconds?: number;
+}
+
+/**
+ * `project-files-usage.json` (version 2): per case, which exports of the
+ * seeded project files it discovered, used, and used in its final run, with
+ * its outcome, time and cost. An export id is `<seeded path>#<name>`.
+ */
+export interface AgenticRunProjectFilesUsage {
+  version: 2;
+  /** Hash of every seeded file's path and contents. */
+  projectFilesHash: string;
+  seeded: string[];
+  /** Every export id the run's seeded files offered: the denominator. */
+  exports: string[];
+  cases: AgenticRunProjectFilesCase[];
+}
+
 export interface AgenticRunCoverageFile {
   /** Repo-relative post-edit path. */
   path: string;
@@ -2113,7 +2283,9 @@ export type AgenticResultArtifactKind =
   | "case_coverage"
   | "plan"
   | "project-files-usage"
-  | "flowReplay";
+  | "flowReplay"
+  | "flow-selection"
+  | "login_seed";
 
 export interface RequestAgenticResultUploadParams extends ProjectIdentifier {
   /** The agentic run id the backend minted at launch (env `AGENTIC_RUN_ID`). */
@@ -2175,6 +2347,47 @@ export const getAgenticFlowReplayResult = async ({
   return data;
 };
 
+export interface GetAgenticLoginSeedParams extends ProjectIdentifier {
+  /** The agentic run id the backend minted at launch (env `AGENTIC_RUN_ID`). */
+  agenticRunId?: string;
+}
+
+export interface GetAgenticLoginSeedResponse {
+  /** Presigned S3 download URL for `login_seed.json`. */
+  url: string;
+}
+
+/**
+ * Fetches a presigned download URL for the run's `login_seed.json`
+ * artifact, or returns `null` when the artifact has not been uploaded yet
+ * (HTTP 404).
+ */
+export const getAgenticLoginSeed = async ({
+  client,
+  projectId,
+  agenticRunId,
+  signal,
+}: GetAgenticLoginSeedParams & {
+  client: MeticulousClient;
+  signal?: AbortSignal | undefined;
+}): Promise<GetAgenticLoginSeedResponse | null> => {
+  const { data } = await client
+    .get<GetAgenticLoginSeedResponse>("agentic-session-generation/login-seed", {
+      params: {
+        ...(projectId ? { projectId } : {}),
+        ...(agenticRunId == null ? {} : { agenticRunId }),
+      },
+      signal,
+    })
+    .catch((error) => {
+      if (isFetchError(error) && error.response?.status === 404) {
+        return { data: null };
+      }
+      throw maybeEnrichFetchError(error);
+    });
+  return data;
+};
+
 /**
  * Requests a presigned URL for the run's result blob, so the worker PUTs the
  * payload straight to S3 rather than sending it through the API. The key is
@@ -2184,14 +2397,19 @@ export const getAgenticFlowReplayResult = async ({
 export const requestAgenticResultUpload = async ({
   client,
   projectId,
+  signal,
   ...body
 }: RequestAgenticResultUploadParams & {
   client: MeticulousClient;
+  signal?: AbortSignal | undefined;
 }): Promise<RequestAgenticResultUploadResponse> => {
   const { data } = await client.post<RequestAgenticResultUploadResponse>(
     "agentic-session-generation/request-result-upload",
     body,
-    projectIdQuery(projectId),
+    {
+      ...projectIdQuery(projectId),
+      ...(signal == null ? {} : { signal }),
+    },
   );
   return data;
 };
@@ -2510,6 +2728,11 @@ export const getAgenticChangeAnalysis = async ({
 export interface IsAgenticRunCancelledParams extends ProjectIdentifier {
   /** The agentic run id the backend minted at launch (env `AGENTIC_RUN_ID`). */
   agenticRunId: string;
+  /**
+   * Optional worker pod role (e.g. `"flow-replay"`), so secondary pods can
+   * poll cancellation without refreshing the primary pod's heartbeat.
+   */
+  role?: string;
 }
 
 export interface IsAgenticRunCancelledResponse {
@@ -2530,8 +2753,11 @@ export const isAgenticRunCancelled = async ({
   client,
   projectId,
   agenticRunId,
+  role,
+  signal,
 }: IsAgenticRunCancelledParams & {
   client: MeticulousClient;
+  signal?: AbortSignal | undefined;
 }): Promise<IsAgenticRunCancelledResponse> => {
   const { data } = await client.get<IsAgenticRunCancelledResponse>(
     "agentic-session-generation/run-cancelled",
@@ -2539,7 +2765,9 @@ export const isAgenticRunCancelled = async ({
       params: {
         ...(projectId ? { projectId } : {}),
         agenticRunId,
+        ...(role ? { role } : {}),
       },
+      signal,
     },
   );
   return data;

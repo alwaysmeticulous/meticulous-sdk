@@ -91,6 +91,12 @@ export const formatSwarmRunCase = (
     evidence.pageErrors.forEach((pageError, index) =>
       add(`runEvidence.pageErrors[${index}]`, pageError),
     );
+    (evidence.blockedHosts ?? []).forEach((blocked, index) =>
+      add(
+        `runEvidence.blockedHosts[${index}]`,
+        `${blocked.host}: ${blocked.kinds.join(", ")} (x${blocked.count})`,
+      ),
+    );
   }
   const check = testCase.check;
   if (check != null) {

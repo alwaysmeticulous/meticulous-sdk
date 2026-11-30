@@ -5,6 +5,7 @@ import type {
   AgentSwarmRunKind,
   AgenticRunBackendFailureKind,
   AgenticRunBlockedBy,
+  AgenticRunBlockedHost,
   AgenticRunCaseCheckLinkedToChange,
   AgenticRunComparisonVerdict,
   AgenticRunMockFallback,
@@ -290,6 +291,12 @@ export interface AgentSwarmRunEvidence {
   /** Failing, hung or very slow backend requests, grouped by endpoint. */
   backendFailures: AgentSwarmBackendFailure[];
   pageErrors: string[];
+  /**
+   * External hosts Agent swarm's own egress policy refused on purpose, most
+   * refused first; absent when none were. Content they serve is missing from
+   * the case's screenshots by design, not because of the app.
+   */
+  blockedHosts?: AgenticRunBlockedHost[];
 }
 
 export interface AgentSwarmCaseResponse {
