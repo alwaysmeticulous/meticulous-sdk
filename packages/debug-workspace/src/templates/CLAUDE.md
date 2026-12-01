@@ -85,6 +85,10 @@ screenshot. Use this to localize which code ran around a specific diff.
 - `screenshots/<name>.html` -- The `before.dom` extracted to a standalone HTML file. Prefer reading
   this over grepping the metadata JSON. The one-line `<!-- screenshot=... url=... vt=... -->`
   header at the top is for humans only and is not used when computing DOM diffs.
+- A screenshot whose metadata has `carriedForwardFrom` (also in its `.html` header and its
+  `screenshotMap` entry) was never taken by that replay: Meticulous filled the missing slot with a
+  copy of the named earlier capture from the same replay. Its image, DOM and `date` show that
+  earlier state, not the page at this point in the replay.
 
 Per-replay generated summaries:
 

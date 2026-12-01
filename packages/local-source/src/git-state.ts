@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { gitArgs, gitEnv } from "./run-command";
 
 const execFileAsync = promisify(execFile);
 
@@ -39,7 +40,7 @@ export const resolveLocalGitState = async ({
     git(repoRoot, ["symbolic-ref", "--quiet", "--short", "HEAD"]).catch(
       () => null,
     ),
-    git(repoRoot, ["status", "--porcelain"]),
+    git(repoRoot, ["status", "--porcelain", "--untracked-files=normal"]),
   ]);
   const log = await git(repoRoot, [
     "log",
@@ -71,6 +72,9 @@ const defaultBaseRef = async (repoRoot: string): Promise<string> => {
 };
 
 const git = async (cwd: string, args: string[]): Promise<string> => {
-  const { stdout } = await execFileAsync("git", args, { cwd });
+  const { stdout } = await execFileAsync("git", gitArgs(args), {
+    cwd,
+    env: gitEnv(),
+  });
   return stdout.trim();
 };

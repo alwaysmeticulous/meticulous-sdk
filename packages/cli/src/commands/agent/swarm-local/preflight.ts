@@ -7,6 +7,7 @@ import {
   LocalSourceBackend,
   type LocalGitState,
 } from "@alwaysmeticulous/local-source";
+import * as Sentry from "@sentry/node";
 import { toAuthFailureCliUserError } from "../../../utils/handle-auth-failure";
 import {
   decideForwardTarget,
@@ -171,23 +172,27 @@ const requestOnce = (
   address: ForwardAddress,
 ): Promise<{ ok: true } | { ok: false; message: string }> =>
   new Promise((resolve) => {
-    const request = (appUrl.protocol === "https:" ? httpsRequest : httpRequest)(
-      {
-        host: address.address,
-        family: address.family,
-        port,
-        method: "GET",
-        path: `${appUrl.pathname}${appUrl.search}`,
-        headers: { Host: appUrl.host },
-        timeout: APP_CHECK_TIMEOUT_MS,
-        // Only liveness is checked; local certificates are often self-signed.
-        rejectUnauthorized: false,
-        servername: appUrl.hostname,
-      },
-      (response) => {
-        response.resume();
-        resolve({ ok: true });
-      },
+    // The developer's app should see no trace headers (sentry-trace, baggage)
+    // from the CLI's own telemetry.
+    const request = Sentry.suppressTracing(() =>
+      (appUrl.protocol === "https:" ? httpsRequest : httpRequest)(
+        {
+          host: address.address,
+          family: address.family,
+          port,
+          method: "GET",
+          path: `${appUrl.pathname}${appUrl.search}`,
+          headers: { Host: appUrl.host },
+          timeout: APP_CHECK_TIMEOUT_MS,
+          // Only liveness is checked; local certificates are often self-signed.
+          rejectUnauthorized: false,
+          servername: appUrl.hostname,
+        },
+        (response) => {
+          response.resume();
+          resolve({ ok: true });
+        },
+      ),
     );
     request.once("timeout", () => {
       request.destroy(
@@ -217,7 +222,7 @@ const checkGitState = async ({
         `${repoDir} is not inside a git checkout. Run this command from your app's repository.`,
       );
     }
-    if (/git merge-base/.test(message)) {
+    if (/git (?:-c \S+ )*merge-base/.test(message)) {
       throw new SwarmLocalUsageError(
         `Could not find a base commit to diff your change against (${detail}). Fetch your default branch, e.g. \`git fetch origin main\`, and run \`git remote set-head origin --auto\`.`,
       );

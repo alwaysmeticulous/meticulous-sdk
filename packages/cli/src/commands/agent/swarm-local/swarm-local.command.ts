@@ -126,7 +126,7 @@ export const swarmLocalCommand: CommandModule<unknown, SwarmLocalOptions> = {
     },
     parallelism: {
       number: true,
-      description: `Flows running at once, 1-${MAX_PARALLELISM} (default ${MAX_PARALLELISM}). All of them load your dev server.`,
+      description: `Flows running at once, 1-${MAX_PARALLELISM}. Defaults to ${MAX_PARALLELISM}, so every planned flow runs at once. All of them load your dev server: lower it if your machine struggles.`,
     },
     maxFlows: {
       number: true,
@@ -177,4 +177,26 @@ const printHumanSummary = (
     console.log(`blocked port ${port}; rerun with --allowPort ${port}`);
   }
   console.log(`${summary.message} Details: ${summary.runUrl}`);
+  printNextSteps(summary);
+};
+
+/** How a coding agent follows up: the run's id is what the MCP tools take. */
+const printNextSteps = ({
+  agenticRunId,
+  status,
+  counts,
+}: SwarmLocalSummary): void => {
+  console.log(
+    `To inspect: Meticulous MCP get_agent_swarm_run(swarmRunId="${agenticRunId}"), then get_agent_swarm_run_case(swarmRunId, caseIndex) for a flow's steps and evidence.`,
+  );
+  // `--continueFrom` only accepts a run that completed.
+  if (status !== "succeeded") {
+    console.log(
+      "This run didn't complete. Run the command again, or add --continueFrom latest to replay the last completed run.",
+    );
+  } else if (counts == null || counts.pass < counts.total) {
+    console.log(
+      `After fixing, rerun with --continueFrom ${agenticRunId} to replay these flows.`,
+    );
+  }
 };

@@ -6,9 +6,47 @@ const execFileAsync = promisify(execFile);
 const MAX_COMMAND_BUFFER = 100 * 1024 * 1024;
 export const MAX_STDERR_BYTES = 64 * 1024;
 
+/**
+ * Settings git reads from the user's config that would change the output we
+ * parse or serve, pinned whatever that config says.
+ */
+const GIT_CONFIG_OVERRIDES = [
+  "color.ui=never",
+  "color.diff=never",
+  "core.quotePath=false",
+  "log.showSignature=false",
+];
+const IGNORED_GIT_ENV = ["GIT_EXTERNAL_DIFF", "GIT_DIFF_OPTS", "GIT_PAGER"];
+
+/** Arguments for `git`, with the config overrides before the subcommand. */
+export const gitArgs = (args: string[]): string[] => [
+  ...GIT_CONFIG_OVERRIDES.flatMap((setting) => ["-c", setting]),
+  ...args,
+];
+
+/** The environment for `git`, without variables that change its output. */
+export const gitEnv = (): NodeJS.ProcessEnv =>
+  Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([name]) => !IGNORED_GIT_ENV.includes(name),
+    ),
+  );
+
+/**
+ * `git diff` options that make it print git's own patch of the stored bytes:
+ * never a textconv filter's output (`sops -d` would send decrypted secrets),
+ * an external diff tool's, or colors.
+ */
+export const RAW_DIFF_OPTIONS = [
+  "--no-ext-diff",
+  "--no-textconv",
+  "--no-color",
+];
+
 export const runGit = async (cwd: string, args: string[]): Promise<string> => {
-  const { stdout } = await execFileAsync("git", args, {
+  const { stdout } = await execFileAsync("git", gitArgs(args), {
     cwd,
+    env: gitEnv(),
     encoding: "utf8",
     maxBuffer: MAX_COMMAND_BUFFER,
   });

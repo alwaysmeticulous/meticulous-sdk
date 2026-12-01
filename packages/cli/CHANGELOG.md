@@ -1,5 +1,37 @@
 # @alwaysmeticulous/cli
 
+## 3.15.0
+
+### Patch Changes
+
+- [#19775](https://github.com/alwaysmeticulous/meticulous/pull/19775) [`514608e`](https://github.com/alwaysmeticulous/meticulous/commit/514608e1c33557fa9b553f6f32ac909a4c223490) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - `meticulous agent swarm-local` keeps reconnecting, rather than reporting the run finished, when the relay closes its connection because it couldn't confirm with Meticulous that the run is still active, and says so.
+
+- [#19792](https://github.com/alwaysmeticulous/meticulous/pull/19792) [`02e3f2d`](https://github.com/alwaysmeticulous/meticulous/commit/02e3f2d37f45d2347e6f2533813395e8405dcd5b) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - `meticulous agent swarm-local`'s "keep this machine awake" notice now suggests running it under `caffeinate -i` on macOS to prevent idle sleep.
+
+- [#19771](https://github.com/alwaysmeticulous/meticulous/pull/19771) [`5d07a3c`](https://github.com/alwaysmeticulous/meticulous/commit/5d07a3c62dd6c646ee27410dfb420f3963f3e65b) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - `meticulous agent swarm-local` now closes a forwarded connection as soon as your local app closes it, so the cloud worker never sends a request on a connection your app has already dropped.
+
+- [#19829](https://github.com/alwaysmeticulous/meticulous/pull/19829) [`e3df481`](https://github.com/alwaysmeticulous/meticulous/commit/e3df481f04ccbd457228d62f40f50474f1507478) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - `meticulous agent swarm-local` now runs every planned flow at once by default: `--parallelism` defaults to, and accepts up to, 8 (was 4), the most flows a run plans. Pass a lower `--parallelism` if your dev server or machine struggles with several flows loading it at once.
+
+- [#19815](https://github.com/alwaysmeticulous/meticulous/pull/19815) [`0c46dfd`](https://github.com/alwaysmeticulous/meticulous/commit/0c46dfdec57597e2a1958510d43df8d461657c64) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - `meticulous agent swarm-local` now ends its summary with the run id, how to inspect the run with the Meticulous MCP, and how to rerun with `--continueFrom`. `agent agent-swarm-run` and `agent agent-swarm-run-case` now say to look up such a run by that id with `--swarmRunId`.
+
+- [#19789](https://github.com/alwaysmeticulous/meticulous/pull/19789) [`8a52c31`](https://github.com/alwaysmeticulous/meticulous/commit/8a52c31530616e92265d22a131589ae0ba5425b0) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - `meticulous agent swarm-local` now sends the repository's file listing in pages when the cloud asks for it that way, so Agent swarm can measure edit coverage on large repositories instead of working from a listing cut short to fit one message. It still lists only the files it would serve, and lists them once per request rather than once per page.
+
+- [#19752](https://github.com/alwaysmeticulous/meticulous/pull/19752) [`0624353`](https://github.com/alwaysmeticulous/meticulous/commit/06243530564cad96d2a1a2f9bef4493bd1ef1f03) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - `meticulous agent swarm-local` no longer sends Sentry trace headers (`sentry-trace`, `baggage`) with its check that your local app is up.
+
+- [#19937](https://github.com/alwaysmeticulous/meticulous/pull/19937) [`2bfb0c0`](https://github.com/alwaysmeticulous/meticulous/commit/2bfb0c046f32aed7e3d31143cfec5382813c88d6) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - `meticulous agent swarm-local` now shows progress while a run is in flight: when it's planning, how many flows it planned, and how many are done. It no longer suggests rerunning with `--continueFrom` when every flow passed.
+
+- [#19774](https://github.com/alwaysmeticulous/meticulous/pull/19774) [`8ddf29c`](https://github.com/alwaysmeticulous/meticulous/commit/8ddf29cf2a26d89065fa1167ff5acf750c2d3710) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - `meticulous agent swarm-local` fixes:
+  - Code search works on Windows and ignores your own ripgrep config (`RIPGREP_CONFIG_PATH`).
+  - Search results cut lines longer than 2 KB, so a match in a minified bundle no longer fails the whole search.
+  - Without ripgrep, search skips binary files and files over 2 MB, and stops on time even within one large file.
+  - The diff the agents read stays up to date with your edits instead of being fixed at the first read.
+  - A connection to the relay that drops as soon as it opens no longer restarts the reconnect window each time, or repeats the "Reconnecting" notice.
+  - Sentry error reports no longer include option values such as `--apiToken` or `--description`.
+
+- [#19773](https://github.com/alwaysmeticulous/meticulous/pull/19773) [`716d8a5`](https://github.com/alwaysmeticulous/meticulous/commit/716d8a50783e686b9a9fa23379d5c4a8b6b97926) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - `meticulous agent swarm-local` now sends git's raw diff of your files whatever your git config says: it no longer runs `textconv` filters (such as `sops -d`, which sent decrypted secrets), external diff tools or colors. It also never serves more files that usually hold credentials, such as `*.env`, `.envrc`, `.dev.vars`, `.npmrc`, `.netrc`, `.git-credentials`, Terraform state and variables, service-account JSON, keystores and SSH keys under custom names, and no longer sends local file paths or git's error output to the cloud when a source request fails.
+
+- [#19732](https://github.com/alwaysmeticulous/meticulous/pull/19732) [`beb60af`](https://github.com/alwaysmeticulous/meticulous/commit/beb60af42248260ca65af381281b05ad0ba20dfa) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - `meticulous agent swarm-local` now says "The cloud worker connected." once instead of twice.
+
 ## 3.14.1
 
 ### Patch Changes

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   CONTROL_CHANNEL,
   LOCAL_BROWSER_NOT_SUPPORTED_MESSAGE,
+  RELAY_CLOSE_CODES,
   RELAY_PROTOCOL_VERSION,
 } from "@alwaysmeticulous/agent-swarm-relay-protocol";
 import type * as Client from "@alwaysmeticulous/client";
@@ -468,6 +469,53 @@ describe("agent swarm-local, against a fake relay and worker", () => {
     expect(summaries[0]).toMatchObject({ outcome, exitCode: expectedCode });
   });
 
+  it("says the worker connected once when both its hello and the relay announce it", async () => {
+    const exitCode = start();
+    const worker = await connectWorker();
+    worker.send(CONTROL_CHANNEL, {
+      type: "peer-status",
+      peer: "worker",
+      state: "connected",
+    });
+    worker.send(CONTROL_CHANNEL, {
+      type: "progress",
+      stage: "planning",
+      text: "Planned 1 flow",
+    });
+    await waitFor(() => notices.includes("Planned 1 flow"));
+    expect(
+      notices.filter((line) => line === "The cloud worker connected."),
+    ).toHaveLength(1);
+
+    endRun(finishedRun({ pass: 1 }));
+    expect(await exitCode).toBe(0);
+  });
+
+  it("shows the run's progress from the status it polls, once the worker connected", async () => {
+    const processing = (progress: string): AgentSwarmRunProcessingResponse => ({
+      status: "processing",
+      message: `Agent swarm run ${RUN_ID} is ${progress}; its results will be available once the run has finished.`,
+    });
+    runResult = processing("running");
+    const exitCode = start({}, { statusPollIntervalMs: 20 });
+    await relay.waitForConnector();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(notices).not.toContain("Planning tests…");
+
+    await connectWorker();
+    await waitFor(() => notices.includes("Planning tests…"));
+    runResult = processing("running (0/2 cases done)");
+    await waitFor(() => notices.includes("Planned 2 flows. Running them…"));
+    runResult = processing("running (1/2 cases done)");
+    await waitFor(() => notices.includes("1 of 2 flows done."));
+
+    endRun(finishedRun({ pass: 2 }));
+    expect(await exitCode).toBe(0);
+    expect(notices.filter((line) => line === "Planning tests…")).toHaveLength(
+      1,
+    );
+  });
+
   it("reconnects with the same token after the relay connection drops, and resends hello", async () => {
     const exitCode = start();
     const worker = await connectWorker();
@@ -513,6 +561,25 @@ describe("agent swarm-local, against a fake relay and worker", () => {
     expect(await exitCode).toBe(0);
   });
 
+  it("gives up after the grace window when every reconnect drops as soon as it opens, saying so once", async () => {
+    const exitCode = start();
+    await connectWorker();
+    await waitFor(() => notices.includes("The cloud worker connected."));
+
+    relay.dropConnectorOnOpen = true;
+    relay.dropConnector();
+
+    expect(await exitCode).toBe(2);
+    expect(relay.droppedConnectorConnections).toBeGreaterThanOrEqual(2);
+    expect(summaries[0]?.message).toMatch(
+      /^Lost the connection to the relay for too long/,
+    );
+    expect(
+      notices.filter((line) => line.includes("Reconnecting for up to")),
+    ).toHaveLength(1);
+    expect(notices).not.toContain("Reconnected to the relay.");
+  });
+
   it("doesn't claim it was paired when it reconnects before the worker ever connected", async () => {
     const exitCode = start();
     await relay.waitForConnector();
@@ -523,6 +590,23 @@ describe("agent swarm-local, against a fake relay and worker", () => {
     expect(relay.connectorHello).not.toHaveProperty("pairedBefore");
 
     await connectWorker();
+    endRun(finishedRun({ pass: 1 }));
+    expect(await exitCode).toBe(0);
+  });
+
+  it("reconnects, rather than ending, when the relay can't confirm the run with Meticulous", async () => {
+    const exitCode = start();
+    await connectWorker();
+    relay.dropConnector(RELAY_CLOSE_CODES["status-unavailable"]);
+    await relay.waitForConnector(2);
+    expect(
+      notices.some((line) =>
+        line.startsWith(
+          "The relay couldn't confirm with Meticulous that the run is still active",
+        ),
+      ),
+    ).toBe(true);
+
     endRun(finishedRun({ pass: 1 }));
     expect(await exitCode).toBe(0);
   });

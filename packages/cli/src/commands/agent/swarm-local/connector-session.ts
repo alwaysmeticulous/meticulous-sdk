@@ -65,6 +65,8 @@ export class ConnectorSession {
   private resolveEnded!: (end: ConnectorSessionEnd) => void;
   private endedWith: ConnectorSessionEnd | null = null;
   private stopping = false;
+  /** Both the worker's `hello` and the relay's `peer-status` announce it. */
+  private workerConnected = false;
 
   constructor(
     private readonly options: {
@@ -93,6 +95,7 @@ export class ConnectorSession {
         onConnected: (reconnected) => events.onConnected?.(reconnected),
         onDisconnected: (info) => {
           this.forwarder.closeAll();
+          this.workerConnected = false;
           events.onDisconnected?.(info);
         },
         onEnd: (end) => this.onRelayEnd(end),
@@ -222,8 +225,7 @@ export class ConnectorSession {
           });
           return;
         }
-        this.relay.notePaired();
-        events.onWorkerConnected?.();
+        this.onWorkerConnected();
         return;
       case "heartbeat":
         this.relay.send(CONTROL_CHANNEL, {
@@ -249,10 +251,10 @@ export class ConnectorSession {
         }
         if (message.state === "disconnected") {
           this.forwarder.closeAll();
+          this.workerConnected = false;
           events.onWorkerDisconnected?.(message.reconnectDeadlineMs);
         } else if (message.state === "connected") {
-          this.relay.notePaired();
-          events.onWorkerConnected?.();
+          this.onWorkerConnected();
         }
         return;
       case "relay-error":
@@ -268,6 +270,15 @@ export class ConnectorSession {
       case "browser-error":
         return;
     }
+  }
+
+  private onWorkerConnected(): void {
+    this.relay.notePaired();
+    if (this.workerConnected) {
+      return;
+    }
+    this.workerConnected = true;
+    this.options.events?.onWorkerConnected?.();
   }
 
   private async onSourceRequest(

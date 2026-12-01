@@ -3,14 +3,12 @@ import { join } from "path";
 import type { MeticulousClient } from "@alwaysmeticulous/client";
 import chalk from "chalk";
 import type { ReplayComparisonEntry } from "./build-replay-comparison";
+import type { ScreenshotMapEntry } from "./build-screenshot-map";
 import { getDebugSessionsDir } from "./debug-constants";
 import type { DebugContext } from "./debug.types";
 import { downloadDebugData } from "./download-debug-data";
 import type { DomDiffMap } from "./fetch-dom-diffs";
-import type {
-  FileMetadataEntry,
-  ScreenshotMapEntry,
-} from "./generate-debug-workspace";
+import type { FileMetadataEntry } from "./generate-debug-workspace";
 import { generateDebugWorkspace } from "./generate-debug-workspace";
 import { resolveDebugContext } from "./resolve-debug-context";
 

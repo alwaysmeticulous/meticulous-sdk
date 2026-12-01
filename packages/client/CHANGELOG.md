@@ -1,5 +1,15 @@
 # @alwaysmeticulous/client
 
+## 3.15.0
+
+### Patch Changes
+
+- [#19450](https://github.com/alwaysmeticulous/meticulous/pull/19450) [`c99a795`](https://github.com/alwaysmeticulous/meticulous/commit/c99a79590787f29df47c4b292d45bdced5e35b09) Thanks [@linpengzhang](https://github.com/linpengzhang)! - Add `flowLineageId`, `relevanceToPR`, and `relevanceReason` fields to Agent swarm result types.
+
+- [#19461](https://github.com/alwaysmeticulous/meticulous/pull/19461) [`b63f75b`](https://github.com/alwaysmeticulous/meticulous/commit/b63f75b235f9bd10467104451b438989c14c8702) Thanks [@linpengzhang](https://github.com/linpengzhang)! - Add `"skipped-relevance"` to `AGENTIC_RUN_CRITICAL_FLOW_REPAIR_ACTIONS`.
+
+- [#19822](https://github.com/alwaysmeticulous/meticulous/pull/19822) [`3e3197d`](https://github.com/alwaysmeticulous/meticulous/commit/3e3197dc71dca28f2cfa179b76b6be6c47708cd6) Thanks [@linpengzhang](https://github.com/linpengzhang)! - Allow `getSessions` to take an optional `signal` that aborts the request.
+
 ## 3.14.1
 
 ### Patch Changes

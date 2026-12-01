@@ -243,6 +243,10 @@ export class PortForwarder {
       if (!stream.closed) {
         this.options.sender.send(channel, { type: "end" });
       }
+      // An app that has finished sending is done with the connection (a
+      // server closing an idle keep-alive one), so it closes and the worker
+      // hears `close` rather than holding a dead connection open.
+      socket.end();
     });
     socket.once("error", (error: NodeJS.ErrnoException) => {
       if (connected || stream.closed) {

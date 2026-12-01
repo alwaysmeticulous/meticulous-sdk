@@ -1,5 +1,17 @@
 # @alwaysmeticulous/debug-workspace
 
+## 3.15.0
+
+### Minor Changes
+
+- [#19791](https://github.com/alwaysmeticulous/meticulous/pull/19791) [`3333844`](https://github.com/alwaysmeticulous/meticulous/commit/33338444667cfdc51ab113403b3eb295e594324a) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - The debug workspace now marks screenshots the replay never took, whose slot Meticulous filled with a copy of an earlier capture: their `.html` header shows `carriedForwardFrom=<earlier screenshot>`, their `context.json` `screenshotMap` entry has a `carriedForwardFrom` field (and such screenshots are now listed there even though they're missing from the replay's timeline), and the workspace's `CLAUDE.md` explains what it means.
+
+### Patch Changes
+
+- Updated dependencies [[`c99a795`](https://github.com/alwaysmeticulous/meticulous/commit/c99a79590787f29df47c4b292d45bdced5e35b09), [`b63f75b`](https://github.com/alwaysmeticulous/meticulous/commit/b63f75b235f9bd10467104451b438989c14c8702), [`3e3197d`](https://github.com/alwaysmeticulous/meticulous/commit/3e3197dc71dca28f2cfa179b76b6be6c47708cd6)]:
+  - @alwaysmeticulous/client@3.15.0
+  - @alwaysmeticulous/downloading-helpers@3.15.0
+
 ## 3.14.1
 
 ### Patch Changes

@@ -93,6 +93,8 @@ export interface ScreenshotMetadata {
     dom?: string;
     hashOfClassNames?: string;
   };
+  /** Set on a copy of an earlier capture filling a slot the replay never took. */
+  carriedForwardFrom?: string;
 }
 
 /** Returns `null` if the file can't be read or parsed. */

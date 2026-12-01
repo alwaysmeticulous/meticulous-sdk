@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,6 +8,7 @@ import type { Project } from "@alwaysmeticulous/api";
 import type * as Client from "@alwaysmeticulous/client";
 import type { AgentWhoamiResponse } from "@alwaysmeticulous/client";
 import { resolveLocalGitState } from "@alwaysmeticulous/local-source";
+import * as Sentry from "@sentry/node";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createForwardAllowlist } from "../forward-allowlist";
 import { runPreflight, type PreflightApi } from "../preflight";
@@ -231,6 +232,40 @@ describe("runPreflight", () => {
         preflight({ url: new URL("http://10.0.0.1:3000") }).result,
         /--appUrl must be served from this machine/,
       );
+    });
+
+    it("sends no trace headers to the app while Sentry is tracing", async () => {
+      const seenHeaders: IncomingHttpHeaders[] = [];
+      const app = createServer((request, response) => {
+        seenHeaders.push(request.headers);
+        response.end();
+      });
+      app.listen(0, "127.0.0.1");
+      await once(app, "listening");
+      Sentry.init({
+        dsn: "https://public@sentry.example.test/1",
+        tracesSampleRate: 1,
+        transport: () => ({
+          send: () => Promise.resolve({}),
+          flush: () => Promise.resolve(true),
+        }),
+      });
+      try {
+        await Sentry.startSpan({ name: "swarm-local" }, async () => {
+          await preflight({
+            url: new URL(
+              `http://localhost:${(app.address() as AddressInfo).port}/`,
+            ),
+          }).result;
+        });
+      } finally {
+        await Sentry.close();
+        await new Promise((resolve) => app.close(resolve));
+      }
+      expect(seenHeaders).toHaveLength(1);
+      expect(seenHeaders[0]).not.toHaveProperty("sentry-trace");
+      expect(seenHeaders[0]).not.toHaveProperty("baggage");
+      expect(seenHeaders[0]).not.toHaveProperty("traceparent");
     });
 
     it("checks access before contacting the app", async () => {

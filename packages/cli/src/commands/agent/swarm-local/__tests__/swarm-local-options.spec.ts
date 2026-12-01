@@ -56,7 +56,7 @@ describe("parseSwarmLocalOptions", () => {
       descriptionFile: undefined,
       continueFrom: undefined,
       network: "mocks",
-      parallelism: 4,
+      parallelism: 8,
       maxFlows: null,
     });
   });
@@ -157,9 +157,9 @@ describe("parseSwarmLocalOptions", () => {
       /--network must be mocks or live/,
     ],
     [
-      "--parallelism 5",
-      { parallelism: 5 },
-      /--parallelism must be a whole number from 1 to 4/,
+      "--parallelism 9",
+      { parallelism: 9 },
+      /--parallelism must be a whole number from 1 to 8/,
     ],
     ["--parallelism 0", { parallelism: 0 }, /--parallelism/],
     [

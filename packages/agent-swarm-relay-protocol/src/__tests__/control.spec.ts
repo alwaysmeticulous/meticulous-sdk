@@ -22,6 +22,21 @@ describe("control messages", () => {
     });
   });
 
+  it("keeps a peer-status whose reason this build doesn't know, without the reason", () => {
+    const status = {
+      type: "peer-status",
+      peer: "worker",
+      state: "disconnected",
+      reconnectDeadlineMs: 1,
+    };
+    expect(
+      parseRelayMessage("control", { ...status, reason: "from-the-future" }),
+    ).toEqual({
+      ok: true,
+      parsed: { channel: "control", message: status },
+    });
+  });
+
   it("names a blocked localhost port in progress", () => {
     const progress = {
       type: "progress",

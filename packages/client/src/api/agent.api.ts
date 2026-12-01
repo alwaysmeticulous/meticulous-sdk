@@ -2756,6 +2756,7 @@ export const getSessions = async (
     order?: "asc" | "desc" | undefined;
     limit?: number | undefined;
     offset?: number | undefined;
+    signal?: AbortSignal | undefined;
   },
 ): Promise<SessionsResponse> => {
   const params: Record<string, string> = {};
@@ -2830,7 +2831,10 @@ export const getSessions = async (
     params.offset = String(options.offset);
   }
   const { data } = await client
-    .get("agent/sessions", { params })
+    .get("agent/sessions", {
+      params,
+      ...(options?.signal == null ? {} : { signal: options.signal }),
+    })
     .catch((error) => {
       throw maybeEnrichFetchError(error);
     });

@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createReadStream } from "node:fs";
-import { MAX_STDERR_BYTES } from "./run-command";
+import { gitArgs, gitEnv, MAX_STDERR_BYTES } from "./run-command";
 
 /**
  * Calls `onPiece` with each run of `chunk` up to a "\n" (excluded), saying
@@ -130,8 +130,9 @@ export const readHunks = async ({
   allowedExitCodes: number[];
   budgetBytes: number;
 }): Promise<{ hunks: string; bytes: number }> => {
-  const child = spawn("git", args, {
+  const child = spawn("git", gitArgs(args), {
     cwd,
+    env: gitEnv(),
     stdio: ["ignore", "pipe", "pipe"],
   });
   const exited = new Promise<number | null>((resolveExit, rejectExit) => {

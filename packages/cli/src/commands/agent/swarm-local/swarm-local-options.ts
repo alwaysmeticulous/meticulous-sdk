@@ -13,8 +13,12 @@ import { CliUserError } from "../../../utils/cli-user-error";
 import { isLoopbackAppUrl } from "./forward-allowlist";
 import { SWARM_LOCAL_EXIT_CODES } from "./run-outcome";
 
-export const MAX_PARALLELISM = 4;
 export const MAX_FLOWS = 8;
+/**
+ * Also the default, so every planned flow, inherited ones included, runs at
+ * once. The backend refuses more than 8.
+ */
+export const MAX_PARALLELISM = 8;
 /** `hello` carries at most 32 ports and 32 hosts. */
 const MAX_ALLOWED_PORTS = 31;
 const MAX_ALLOWED_HOSTS = 31;

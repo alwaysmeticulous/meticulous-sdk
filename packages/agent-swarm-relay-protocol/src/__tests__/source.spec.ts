@@ -17,4 +17,25 @@ describe("source messages", () => {
       parsed: { channel: "source", message: response },
     });
   });
+
+  it.each([
+    { type: "request", method: "listSourceFiles" },
+    { type: "request", method: "listSourceFiles", params: {} },
+    { type: "request", method: "listSourceFiles", params: { cursor: "a:1" } },
+  ])("accepts a source-file listing request %j", (request) => {
+    expect(parseRelayMessage("source", request)).toEqual({
+      ok: true,
+      parsed: { channel: "source", message: request },
+    });
+  });
+
+  it("refuses an empty listing cursor", () => {
+    expect(
+      parseRelayMessage("source", {
+        type: "request",
+        method: "listSourceFiles",
+        params: { cursor: "" },
+      }),
+    ).toMatchObject({ ok: false });
+  });
 });

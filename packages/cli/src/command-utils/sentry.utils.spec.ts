@@ -2,7 +2,7 @@ import * as Sentry from "@sentry/node";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CliUserError } from "../utils/cli-user-error";
 import { OutOfDateCLIError } from "../utils/out-of-date-client-error";
-import { wrapHandler } from "./sentry.utils";
+import { setOptions, wrapHandler } from "./sentry.utils";
 
 const { logger } = vi.hoisted(() => ({
   logger: {
@@ -216,5 +216,33 @@ describe("wrapHandler structured errors", () => {
     );
     await expect(handler({ json: true })).rejects.toThrow("exit:1");
     expect(console.log).not.toHaveBeenCalled();
+  });
+});
+
+describe("setOptions", () => {
+  it("reports flags and numbers, but only marks tokens and free text as set", () => {
+    setOptions({
+      _: ["agent", "swarm-local", "TOKEN=abc123"],
+      $0: "/Users/someone/.npm/bin/meticulous",
+      apiToken: "secret-token",
+      "api-token": "secret-token",
+      description: "Fixes the checkout for acme's biggest customer",
+      allowPort: ["3001"],
+      logLevel: "info",
+      verbose: true,
+      parallelism: 4,
+      project: undefined,
+    });
+
+    expect(Sentry.setContext).toHaveBeenCalledWith("invoke-options", {
+      _: ["agent", "swarm-local", "[set]"],
+      apiToken: "[set]",
+      "api-token": "[set]",
+      description: "[set]",
+      allowPort: "[set]",
+      logLevel: "info",
+      verbose: true,
+      parallelism: 4,
+    });
   });
 });

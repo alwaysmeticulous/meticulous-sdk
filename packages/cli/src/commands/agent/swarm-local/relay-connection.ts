@@ -50,6 +50,7 @@ interface RelayConnectionEvents {
 
 const MAX_RECONNECT_DELAY_MS = 5_000;
 const FIRST_RECONNECT_DELAY_MS = 250;
+const HEALTHY_CONNECTION_MS = 5_000;
 
 /**
  * The connector's one WebSocket to the relay. It sends `hello` on every
@@ -61,6 +62,7 @@ export class RelayConnection {
   private ws: WebSocket | null = null;
   private heartbeatTimer: NodeJS.Timeout | null = null;
   private reconnectTimer: NodeJS.Timeout | null = null;
+  private healthyTimer: NodeJS.Timeout | null = null;
   private lastHeardAtMs = 0;
   private disconnectedAtMs: number;
   private reconnectAttempts = 0;
@@ -168,6 +170,7 @@ export class RelayConnection {
       }
       settled = true;
       this.stopHeartbeats();
+      this.stopHealthyTimer();
       if (this.ws === ws) {
         this.ws = null;
       }
@@ -176,10 +179,24 @@ export class RelayConnection {
       }
     };
 
-    ws.on("open", () => {
-      const reconnected = this.hasConnected;
-      this.hasConnected = true;
+    let reconnected = false;
+    // A connection that opens and drops straight away (e.g. a proxy that
+    // accepts the upgrade) is still the same outage: the backoff and grace
+    // window carry on until the relay is heard from or it stays up a while.
+    const markHealthy = () => {
+      if (this.healthyTimer == null) {
+        return;
+      }
+      this.stopHealthyTimer();
       this.reconnectAttempts = 0;
+      if (reconnected) {
+        this.options.events.onConnected(true);
+      }
+    };
+
+    ws.on("open", () => {
+      reconnected = this.hasConnected;
+      this.hasConnected = true;
       this.lastHeardAtMs = Date.now();
       this.send(
         CONTROL_CHANNEL,
@@ -188,10 +205,14 @@ export class RelayConnection {
           : this.options.hello,
       );
       this.startHeartbeats(ws);
-      this.options.events.onConnected(reconnected);
+      if (!reconnected) {
+        this.options.events.onConnected(false);
+      }
+      this.healthyTimer = setTimeout(markHealthy, HEALTHY_CONNECTION_MS);
     });
     ws.on("message", (data: RawData, isBinary: boolean) => {
       this.lastHeardAtMs = Date.now();
+      markHealthy();
       if (!isBinary) {
         return;
       }
@@ -235,6 +256,11 @@ export class RelayConnection {
         return;
       case 410:
         this.end({ kind: "run-ended" });
+        return;
+      case 503:
+        this.scheduleReconnect(
+          "The relay is at capacity or can't reach Meticulous (HTTP 503)",
+        );
         return;
       default:
         this.scheduleReconnect(`The relay answered HTTP ${status}`);
@@ -282,9 +308,15 @@ export class RelayConnection {
           message: `The relay closed the connection (${reason})`,
         });
         return;
+      case "status-unavailable":
+        this.scheduleReconnect(
+          "The relay couldn't confirm with Meticulous that the run is still active",
+        );
+        return;
       case "peer-closed":
       case "heartbeat-timeout":
       case "relay-shutdown":
+      case "slow-consumer":
       case null:
         this.scheduleReconnect(
           `The connection to the relay dropped (${reason ?? `code ${code}`})`,
@@ -344,12 +376,20 @@ export class RelayConnection {
     }
   }
 
+  private stopHealthyTimer(): void {
+    if (this.healthyTimer != null) {
+      clearTimeout(this.healthyTimer);
+      this.healthyTimer = null;
+    }
+  }
+
   private end(end: RelayConnectionEnd): void {
     if (this.ended) {
       return;
     }
     this.ended = true;
     this.stopHeartbeats();
+    this.stopHealthyTimer();
     if (this.reconnectTimer != null) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;

@@ -7,6 +7,7 @@ import {
   type RawSearchMatch,
   RipgrepSearchError,
   searchWithRipgrep,
+  truncateLine,
 } from "./ripgrep-search";
 import {
   exactPathspec,
@@ -14,6 +15,7 @@ import {
   listCommittablePaths,
   runGit,
   parseNameStatus,
+  RAW_DIFF_OPTIONS,
   splitNull,
 } from "./run-command";
 import {
@@ -53,6 +55,7 @@ const DEFAULT_SEARCH_LIMITS: SearchLimits = {
 
 export class LocalSourceBackend implements SourceBackend {
   private fileChangesPromise: Promise<FileChangesLookup> | undefined;
+  private fileChangesAtMs = 0;
   private servablePathsPromise: Promise<Set<string>> | undefined;
   private refusedPaths = new Set<string>();
   private snapshot:
@@ -75,6 +78,7 @@ export class LocalSourceBackend implements SourceBackend {
         "diff",
         "--name-status",
         "--no-renames",
+        ...RAW_DIFF_OPTIONS,
         "-z",
         this.baseRef,
       ]),
@@ -96,10 +100,16 @@ export class LocalSourceBackend implements SourceBackend {
   }
 
   fileChanges() {
-    this.fileChangesPromise ??= this.loadFileChanges().catch((error) => {
-      this.fileChangesPromise = undefined;
-      throw error;
-    });
+    if (
+      this.fileChangesPromise == null ||
+      Date.now() - this.fileChangesAtMs > SNAPSHOT_MAX_AGE_MS
+    ) {
+      this.fileChangesAtMs = Date.now();
+      this.fileChangesPromise = this.loadFileChanges().catch((error) => {
+        this.fileChangesAtMs = 0;
+        throw error;
+      });
+    }
     return this.fileChangesPromise;
   }
 
@@ -278,10 +288,19 @@ export class LocalSourceBackend implements SourceBackend {
       const { hunks, bytes } = await readHunks({
         cwd: this.rootDir,
         args: untracked
-          ? ["diff", "--no-index", "--binary", "--", "/dev/null", filename]
+          ? [
+              "diff",
+              "--no-index",
+              "--binary",
+              ...RAW_DIFF_OPTIONS,
+              "--",
+              "/dev/null",
+              filename,
+            ]
           : [
               "diff",
               "--binary",
+              ...RAW_DIFF_OPTIONS,
               this.baseRef,
               "--",
               ...exactPathspec(filename),
@@ -305,9 +324,9 @@ export class LocalSourceBackend implements SourceBackend {
     for (const match of found.matches) {
       let lines = contents.get(match.path);
       if (lines == null) {
-        lines = (await readFile(this.absolutePath(match.path), "utf8")).split(
-          "\n",
-        );
+        lines = (await readFile(this.absolutePath(match.path), "utf8"))
+          .split("\n")
+          .map(truncateLine);
         contents.set(match.path, lines);
       }
       matches.push({

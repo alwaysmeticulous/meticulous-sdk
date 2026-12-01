@@ -22,6 +22,10 @@ import {
   buildReplayComparison,
   type ReplayComparisonEntry,
 } from "./build-replay-comparison";
+import {
+  buildScreenshotMap,
+  type ScreenshotMapEntry,
+} from "./build-screenshot-map";
 import { DEBUG_DATA_DIRECTORY } from "./debug-constants";
 import type { DebugContext } from "./debug.types";
 import { describeSessionVariant } from "./describe-session-variant";
@@ -35,41 +39,11 @@ import { generateDiffSummaries } from "./generate-diff-summaries";
 import { generateErrorsDiff } from "./generate-errors-diff";
 import { writeSessionRequests } from "./generate-session-requests";
 import { parseMeticulousSha } from "./meticulous-sha";
-import { readReplayTimeline } from "./replay-walk";
-import { screenshotIdentifierToFilename } from "./screenshot-identifier";
-
-interface TimelineEntry {
-  kind: string;
-  virtualTimeStart?: number;
-  virtualTimeEnd?: number;
-  data?: {
-    identifier?: {
-      type?: string;
-      eventNumber?: number;
-      logicVersion?: number | null;
-      variant?: string | null;
-    };
-    message?: string;
-    warning?: string;
-    [key: string]: unknown;
-  };
-}
 
 export interface FileMetadataEntry {
   path: string;
   bytes: number;
   lines: number;
-}
-
-export interface ScreenshotMapEntry {
-  replayId: string;
-  replayRole: string;
-  filename: string;
-  virtualTimeStart: number | null;
-  virtualTimeEnd: number | null;
-  eventNumber: number | null;
-  /** Name of the `before.dom` HTML file in the replay's `screenshots/`, or `null` if missing. */
-  htmlFilename: string | null;
 }
 
 const DEFAULT_TEMPLATES_DIR = join(__dirname, "templates");
@@ -173,7 +147,7 @@ export const generateDebugWorkspace = async (
   if (!options.skipPrettifySnapshotAssets) {
     await prettifySnapshotAssets(workspaceDir);
   }
-  extractScreenshotDomFiles(workspaceDir);
+  const carriedForward = extractScreenshotDomFiles(workspaceDir);
   const [domDiffMap, repoCoverage] = await Promise.all([
     fetchDomDiffs({
       client,
@@ -191,7 +165,7 @@ export const generateDebugWorkspace = async (
   generateDebugDerivedFiles(workspaceDir);
   generateErrorsDiff(debugContext, workspaceDir);
   generateCoverageDiff(debugContext, workspaceDir, repoCoverage);
-  const screenshotMap = buildScreenshotMap(debugContext, workspaceDir);
+  const screenshotMap = buildScreenshotMap(workspaceDir, carriedForward);
   const replayComparison = buildReplayComparison(workspaceDir);
   const fileMetadata = collectFileMetadata(debugContext, workspaceDir);
 
@@ -1336,75 +1310,6 @@ const findAssetFilesRecursive = (
     }
   }
   return results;
-};
-
-// ---------------------------------------------------------------------------
-// Screenshot map
-// ---------------------------------------------------------------------------
-
-const buildScreenshotMap = (
-  debugContext: DebugContext,
-  workspaceDir: string,
-): Record<string, ScreenshotMapEntry> => {
-  const map: Record<string, ScreenshotMapEntry> = {};
-
-  for (const subDir of ["head", "base", "other"]) {
-    const subDirPath = join(
-      workspaceDir,
-      DEBUG_DATA_DIRECTORY,
-      "replays",
-      subDir,
-    );
-    if (!existsSync(subDirPath)) {
-      continue;
-    }
-
-    for (const replayId of readdirSync(subDirPath)) {
-      const timeline = readReplayTimeline(join(subDirPath, replayId));
-      if (timeline == null) {
-        continue;
-      }
-
-      const screenshotsDir = join(subDirPath, replayId, "screenshots");
-
-      for (const entry of timeline) {
-        const e = entry as TimelineEntry;
-        if (e.kind !== "screenshot" || !e.data?.identifier) {
-          continue;
-        }
-
-        const filename = screenshotIdentifierToFilename(e.data.identifier);
-        if (!filename) {
-          continue;
-        }
-
-        const baseName = filename.endsWith(".png")
-          ? filename.slice(0, -".png".length)
-          : filename;
-        const htmlFilename = `${baseName}.html`;
-        const htmlExists = existsSync(join(screenshotsDir, htmlFilename));
-
-        map[`${subDir}/${replayId}/${filename}`] = {
-          replayId,
-          replayRole: subDir,
-          filename,
-          virtualTimeStart: e.virtualTimeStart ?? null,
-          virtualTimeEnd: e.virtualTimeEnd ?? null,
-          eventNumber: e.data.identifier.eventNumber ?? null,
-          htmlFilename: htmlExists ? htmlFilename : null,
-        };
-      }
-    }
-  }
-
-  if (Object.keys(map).length > 0) {
-    console.log(
-      chalk.green(
-        `  Mapped ${Object.keys(map).length} screenshot(s) to virtual timestamps`,
-      ),
-    );
-  }
-  return map;
 };
 
 // ---------------------------------------------------------------------------

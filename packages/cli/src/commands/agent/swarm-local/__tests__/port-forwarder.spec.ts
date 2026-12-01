@@ -172,19 +172,44 @@ describe("PortForwarder", () => {
     const forwarder = createForwarder([port]);
 
     forwarder.onMessage("app/1", { type: "open", host: "127.0.0.1", port });
-    // The server only ends its side; the stream stays open for the worker's.
     await waitFor(() =>
-      sender.messagesFor("app/1").some((message) => message.type === "end"),
+      sender.messagesFor("app/1").some((message) => message.type === "close"),
     );
     expect(sender.messagesFor("app/1")).toEqual([
       { type: "opened" },
       { type: "end" },
+      { type: "close", reason: "closed" },
     ]);
     const chunks = sender.data.get("app/1") ?? [];
     expect(Buffer.concat(chunks).equals(big)).toBe(true);
     expect(
       Math.max(...chunks.map((chunk) => chunk.byteLength)),
     ).toBeLessThanOrEqual(256 * 1024);
+  });
+
+  it("closes the stream when the app closes an idle connection", async () => {
+    let serverSocket: Socket | null = null;
+    const port = await startServer((socket) => {
+      serverSocket = socket;
+    });
+    const forwarder = createForwarder([port]);
+
+    forwarder.onMessage("app/1", { type: "open", host: "localhost", port });
+    await waitFor(
+      () => serverSocket != null && sender.messagesFor("app/1").length > 0,
+    );
+    // As Node's server does when its keep-alive timeout fires.
+    serverSocket!.destroy();
+
+    await waitFor(() =>
+      sender.messagesFor("app/1").some((message) => message.type === "close"),
+    );
+    expect(sender.messagesFor("app/1")).toEqual([
+      { type: "opened" },
+      { type: "end" },
+      { type: "close", reason: "closed" },
+    ]);
+    expect(forwarder.openStreamCount).toBe(0);
   });
 
   it("refuses a target outside the allowlist without connecting", async () => {

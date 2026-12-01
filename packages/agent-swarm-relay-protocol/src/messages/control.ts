@@ -106,7 +106,8 @@ export const peerStatusMessageSchema = z.object({
   state: z.enum(["waiting", "connected", "disconnected", "gone"]),
   /** For `disconnected`: when the relay stops waiting for a reconnect. */
   reconnectDeadlineMs: z.number().optional(),
-  reason: z.enum(RELAY_DISCONNECT_REASONS).optional(),
+  /** Dropped rather than failing the message when it's a reason added later. */
+  reason: z.enum(RELAY_DISCONNECT_REASONS).optional().catch(undefined),
 });
 
 export const RELAY_ERROR_CODES = [
@@ -119,11 +120,13 @@ export const RELAY_ERROR_CODES = [
 
 export type RelayErrorCode = (typeof RELAY_ERROR_CODES)[number];
 
+export const MAX_RELAY_ERROR_MESSAGE_LENGTH = 1024;
+
 /** Relay → peer: a frame it refused. Fatal ones are followed by a close. */
 export const relayErrorMessageSchema = z.object({
   type: z.literal("relay-error"),
   code: z.enum(RELAY_ERROR_CODES),
-  message: z.string().max(1024),
+  message: z.string().max(MAX_RELAY_ERROR_MESSAGE_LENGTH),
 });
 
 export const controlMessageSchema = z.discriminatedUnion("type", [

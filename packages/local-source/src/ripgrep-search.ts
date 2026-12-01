@@ -1,6 +1,37 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
+import { truncateToBytes } from "./bounded-reads";
 import type { RipgrepEvent } from "./search-request";
+
+/**
+ * Paths come back as the snapshot names them (`/`-separated, even on
+ * Windows), and the developer's own ripgrep config can't change what is
+ * searched or how it is printed.
+ */
+const RIPGREP_FIXED_ARGS = ["--no-config", "--path-separator", "/"];
+
+/** `./src/a.ts` (or `.\src\a.ts` on Windows) is `src/a.ts`. */
+export const toRepoPath = (
+  path: string,
+  platform: NodeJS.Platform = process.platform,
+): string =>
+  (platform === "win32" ? path.replace(/\\/g, "/") : path).replace(/^\.\//, "");
+
+/** Search results cut longer lines, so one minified line can't fill a response. */
+export const MAX_SEARCH_LINE_BYTES = 2048;
+export const LINE_TRUNCATED_MARKER = " […line truncated]";
+
+export const truncateLine = (line: string): string => {
+  if (line.length <= MAX_SEARCH_LINE_BYTES / 3) {
+    return line;
+  }
+  // Each UTF-16 unit takes at least one byte, so the cut is within this prefix.
+  const { content, truncated } = truncateToBytes(
+    line.slice(0, MAX_SEARCH_LINE_BYTES + 1),
+    MAX_SEARCH_LINE_BYTES,
+  );
+  return truncated ? `${content}${LINE_TRUNCATED_MARKER}` : content;
+};
 
 export interface RawSearchMatch {
   path: string;
@@ -46,10 +77,14 @@ export const searchWithRipgrep = async ({
   maxScannedMatches: number;
   timeoutMs: number;
 }): Promise<{ matches: RawSearchMatch[]; truncated: boolean }> => {
-  const child = spawn(command, [...args, "--", ...paths], {
-    cwd,
-    stdio: ["ignore", "pipe", "ignore"],
-  });
+  const child = spawn(
+    command,
+    [...RIPGREP_FIXED_ARGS, ...args, "--", ...paths],
+    {
+      cwd,
+      stdio: ["ignore", "pipe", "ignore"],
+    },
+  );
   const exit = new Promise<number | null>((resolveExit, reject) => {
     child.once("error", reject);
     child.once("close", resolveExit);
@@ -72,7 +107,8 @@ export const searchWithRipgrep = async ({
         continue;
       }
       scanned++;
-      const path = event.data.path.text?.replace(/^\.\//, "");
+      const rawPath = event.data.path.text;
+      const path = rawPath == null ? undefined : toRepoPath(rawPath);
       const text = event.data.lines.text;
       if (path != null && text != null && isServable(path)) {
         if (matches.length === maxMatches) {
@@ -82,7 +118,7 @@ export const searchWithRipgrep = async ({
         matches.push({
           path,
           lineNumber: event.data.line_number,
-          line: text.replace(/\r?\n$/, ""),
+          line: truncateLine(text.replace(/\r?\n$/, "")),
         });
       }
       if (scanned >= maxScannedMatches) {

@@ -7,19 +7,36 @@ import {
   readReplayTimeline,
   readScreenshotMetadata,
   type ReplayDir,
+  type Role,
 } from "./replay-walk";
 import { screenshotIdentifierToBaseName } from "./screenshot-identifier";
 
 /**
- * Extract each `*.metadata.json`'s `before.dom` into `<name>.html`,
- * prefixed with a one-line `<!-- screenshot=... url=... vt=... -->` header.
+ * A screenshot the replay never took, whose slot was filled with a copy of an earlier capture
+ * (`carriedForwardFrom`, in the same replay).
  */
-export const extractScreenshotDomFiles = (workspaceDir: string): void => {
+export interface CarriedForwardScreenshot {
+  replayRole: Role;
+  replayId: string;
+  filename: string;
+  htmlFilename: string | null;
+  carriedForwardFrom: string;
+}
+
+/**
+ * Extract each `*.metadata.json`'s `before.dom` into `<name>.html`,
+ * prefixed with a one-line `<!-- screenshot=... url=... vt=... -->` header
+ * (plus `carriedForwardFrom=...` for carried-forward copies).
+ */
+export const extractScreenshotDomFiles = (
+  workspaceDir: string,
+): CarriedForwardScreenshot[] => {
+  const carriedForward: CarriedForwardScreenshot[] = [];
   const debugDataDir = join(workspaceDir, DEBUG_DATA_DIRECTORY);
   const replaysDir = join(debugDataDir, "replays");
   const replayDirs = discoverReplayDirs(replaysDir);
   if (replayDirs.length === 0) {
-    return;
+    return carriedForward;
   }
 
   let extractedCount = 0;
@@ -48,12 +65,32 @@ export const extractScreenshotDomFiles = (workspaceDir: string): void => {
 
       const url = metadata.before?.routeData?.url ?? null;
       const virtualTime = virtualTimeByName.get(baseName) ?? null;
-
+      const carriedForwardFrom =
+        typeof metadata.carriedForwardFrom === "string"
+          ? metadata.carriedForwardFrom
+          : null;
       const beforeDom = metadata.before?.dom;
+      if (carriedForwardFrom != null) {
+        carriedForward.push({
+          replayRole: replayDir.role,
+          replayId: replayDir.replayId,
+          filename: `${baseName}.png`,
+          htmlFilename:
+            typeof beforeDom === "string" ? `${baseName}.html` : null,
+          carriedForwardFrom,
+        });
+      }
+
       if (typeof beforeDom === "string") {
         writeFileSync(
           join(screenshotsDir, `${baseName}.html`),
-          renderWithHeader(beforeDom, baseName, url, virtualTime),
+          renderWithHeader({
+            dom: beforeDom,
+            baseName,
+            url,
+            virtualTime,
+            carriedForwardFrom,
+          }),
         );
         extractedCount++;
       }
@@ -74,20 +111,31 @@ export const extractScreenshotDomFiles = (workspaceDir: string): void => {
       ),
     );
   }
+  return carriedForward;
 };
 
-const renderWithHeader = (
-  dom: string,
-  baseName: string,
-  url: string | null,
-  virtualTime: number | null,
-): string => {
+const renderWithHeader = ({
+  dom,
+  baseName,
+  url,
+  virtualTime,
+  carriedForwardFrom,
+}: {
+  dom: string;
+  baseName: string;
+  url: string | null;
+  virtualTime: number | null;
+  carriedForwardFrom: string | null;
+}): string => {
   const headerParts: string[] = [`screenshot=${baseName}`];
   if (url != null) {
     headerParts.push(`url=${url}`);
   }
   if (virtualTime != null) {
     headerParts.push(`vt=${virtualTime}`);
+  }
+  if (carriedForwardFrom != null) {
+    headerParts.push(`carriedForwardFrom=${carriedForwardFrom}`);
   }
   const header = `<!-- ${headerParts.join(" ")} -->\n`;
   return header + dom;

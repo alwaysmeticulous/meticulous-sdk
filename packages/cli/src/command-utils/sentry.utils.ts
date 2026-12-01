@@ -18,8 +18,44 @@ import { CliUserError } from "../utils/cli-user-error";
 import { toAuthFailureCliUserError } from "../utils/handle-auth-failure";
 import { OutOfDateCLIError } from "../utils/out-of-date-client-error";
 
+/** String options safe to report as given; other strings may hold tokens or free text. */
+const REPORTED_STRING_OPTIONS = new Set(["logLevel", "log-level"]);
+/** Command names, such as `swarm-local`; anything else positional may be free text. */
+const COMMAND_WORD = /^[a-z]+(-[a-z]+)*$/;
+
+/**
+ * Reports which options a command ran with, but only the values of flags,
+ * numbers, command names and {@link REPORTED_STRING_OPTIONS}: other values,
+ * such as `--apiToken` or `--description`, are only marked as set.
+ */
+export const toReportedOptions = (
+  options: Record<string, unknown>,
+): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(options)
+      .filter(([name, value]) => name !== "$0" && value !== undefined)
+      .map(([name, value]) => [name, reportedValue(name, value)]),
+  );
+
+const reportedValue = (name: string, value: unknown): unknown => {
+  if (name === "_" && Array.isArray(value)) {
+    return value.map((word) =>
+      typeof word === "string" && COMMAND_WORD.test(word) ? word : "[set]",
+    );
+  }
+  if (typeof value === "boolean" || typeof value === "number") {
+    return value;
+  }
+  return REPORTED_STRING_OPTIONS.has(name) && typeof value === "string"
+    ? value
+    : "[set]";
+};
+
 export const setOptions: (options: unknown) => void = (options) => {
-  Sentry.setContext("invoke-options", options as Record<string, unknown>);
+  Sentry.setContext(
+    "invoke-options",
+    toReportedOptions((options ?? {}) as Record<string, unknown>),
+  );
 };
 
 /**

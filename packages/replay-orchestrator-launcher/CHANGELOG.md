@@ -1,5 +1,12 @@
 # @alwaysmeticulous/replay-orchestrator-launcher
 
+## 3.15.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @alwaysmeticulous/downloading-helpers@3.15.0
+
 ## 3.14.1
 
 ### Patch Changes

@@ -23,8 +23,8 @@ export {
   type GenerateDebugWorkspaceOptions,
   type GenerateDebugWorkspaceResult,
   type FileMetadataEntry,
-  type ScreenshotMapEntry,
 } from "./generate-debug-workspace";
+export type { ScreenshotMapEntry } from "./build-screenshot-map";
 export type { ReplayComparisonEntry } from "./build-replay-comparison";
 export {
   fetchDomDiffs,
@@ -32,6 +32,9 @@ export {
   type DomDiffMapEntry,
   type FetchDomDiffsOptions,
 } from "./fetch-dom-diffs";
-export { extractScreenshotDomFiles } from "./extract-screenshot-dom-files";
+export {
+  extractScreenshotDomFiles,
+  type CarriedForwardScreenshot,
+} from "./extract-screenshot-dom-files";
 export { pickExistingPaths } from "./existing-paths";
 export { runDebugPipeline, type DebugPipelineOptions } from "./pipeline";

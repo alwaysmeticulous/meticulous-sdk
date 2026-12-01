@@ -5,7 +5,10 @@ import {
   type SourceBackend,
 } from "@alwaysmeticulous/local-source";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { SourceRequestMessage } from "@alwaysmeticulous/agent-swarm-relay-protocol";
+import type {
+  SourceFilesPage,
+  SourceRequestMessage,
+} from "@alwaysmeticulous/agent-swarm-relay-protocol";
 import {
   createSourceRequestHandler,
   SOURCE_LIMITS,
@@ -118,9 +121,16 @@ describe("createSourceRequestHandler", () => {
       });
       expect(search).toMatchObject({ ok: true, result: { matches: [] } });
 
-      const listing = await handle({ method: "listSourceFiles" });
-      expect(listing).toMatchObject({ ok: true });
-      expect(JSON.stringify(listing)).not.toContain(".env");
+      for (const listing of [
+        await handle({ method: "listSourceFiles" }),
+        await handle({ method: "listSourceFiles", params: {} }),
+      ]) {
+        expect(listing).toMatchObject({
+          ok: true,
+          result: { paths: expect.arrayContaining(["src/app.ts"]) },
+        });
+        expect(JSON.stringify(listing)).not.toContain(".env");
+      }
     });
 
     it.each(["../outside.txt", "src/../../outside.txt"])(
@@ -274,6 +284,82 @@ describe("createSourceRequestHandler", () => {
       );
     });
 
+    const listAllPages = async (handle: ReturnType<typeof handlerFor>) => {
+      const pages: SourceFilesPage[] = [];
+      let cursor: string | undefined;
+      do {
+        const response = await handle({
+          method: "listSourceFiles",
+          params: cursor == null ? {} : { cursor },
+        });
+        if (!response.ok) {
+          throw new Error(response.error.message);
+        }
+        const page = response.result as SourceFilesPage;
+        expect(JSON.stringify(page).length).toBeLessThanOrEqual(
+          SOURCE_LIMITS.maxResponseBytes,
+        );
+        pages.push(page);
+        cursor = page.nextCursor;
+      } while (cursor != null);
+      return pages;
+    };
+
+    it("pages a source-file listing too big for one relay message, listing the repository once", async () => {
+      const backend = fakeBackend();
+      const paths = Array.from(
+        { length: 200_000 },
+        (_, i) => `src/file-${i}.ts`,
+      );
+      backend.listSourceFiles.mockResolvedValue({ paths, truncated: false });
+      const handle = handlerFor({ backend });
+
+      const pages = await listAllPages(handle);
+
+      expect(pages.length).toBeGreaterThan(1);
+      expect(pages.flatMap((page) => page.paths)).toEqual(paths);
+      expect(pages.every((page) => !page.truncated)).toBe(true);
+      expect(backend.listSourceFiles).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers a listing that fits in one page, and keeps the backend's truncation", async () => {
+      const backend = fakeBackend();
+      backend.listSourceFiles.mockResolvedValue({
+        paths: ["src/a.ts"],
+        truncated: true,
+      });
+      const handle = handlerFor({ backend });
+
+      await expect(listAllPages(handle)).resolves.toEqual([
+        { paths: ["src/a.ts"], truncated: true },
+      ]);
+    });
+
+    it("refuses a cursor for a listing it no longer holds as a bad request", async () => {
+      const backend = fakeBackend();
+      backend.listSourceFiles.mockResolvedValue({
+        paths: Array.from({ length: 200_000 }, (_, i) => `src/file-${i}.ts`),
+        truncated: false,
+      });
+
+      const first = await handlerFor({ backend })({
+        method: "listSourceFiles",
+        params: {},
+      });
+      const { nextCursor } = (first as { result: SourceFilesPage }).result;
+      expect(nextCursor).toBeDefined();
+
+      const restarted = handlerFor({ backend });
+      for (const cursor of [nextCursor!, "not-a-cursor"]) {
+        await expect(
+          restarted({ method: "listSourceFiles", params: { cursor } }),
+        ).resolves.toMatchObject({
+          ok: false,
+          error: { code: "bad-request" },
+        });
+      }
+    });
+
     it("cuts the largest diffs to their hunk headers when the diff is too big, keeping every path", async () => {
       const backend = fakeBackend();
       const bigDiff = [
@@ -421,17 +507,51 @@ describe("createSourceRequestHandler", () => {
       });
     });
 
-    it("reports other backend errors as failed", async () => {
+    it("reports other backend errors as failed, with their details only in the local log", async () => {
       const backend = fakeBackend();
-      backend.searchCode.mockRejectedValue(new Error("ripgrep crashed"));
+      backend.fileChanges.mockRejectedValue(
+        new Error(
+          "git diff --binary base -- src/a.ts exited with 128: fatal: unable to access '/Users/alice/.config/git/attributes'",
+        ),
+      );
+      const log = vi.fn();
+      const handle = handlerFor({ backend, log });
+
+      expect(await handle({ method: "fileChanges" })).toEqual({
+        type: "response",
+        ok: false,
+        error: {
+          code: "failed",
+          message: "The fileChanges request failed on the developer's machine",
+        },
+      });
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining("/Users/alice/.config/git/attributes"),
+      );
+    });
+
+    it("reports a file system error by its reason and the requested path", async () => {
+      const backend = fakeBackend();
+      backend.readFile.mockRejectedValue(
+        Object.assign(
+          new Error(
+            "EACCES: permission denied, open '/Users/alice/app/src/a.ts'",
+          ),
+          { code: "EACCES", path: "/Users/alice/app/src/a.ts" },
+        ),
+      );
       const handle = handlerFor({ backend });
 
       expect(
-        await handle({ method: "searchCode", params: { pattern: "x" } }),
+        await handle({ method: "readFile", params: { path: "src/a.ts" } }),
       ).toEqual({
         type: "response",
         ok: false,
-        error: { code: "failed", message: "ripgrep crashed" },
+        error: {
+          code: "failed",
+          message:
+            "The readFile request failed on the developer's machine for src/a.ts: permission denied",
+        },
       });
     });
 

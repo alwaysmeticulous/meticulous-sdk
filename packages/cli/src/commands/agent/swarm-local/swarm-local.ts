@@ -29,6 +29,7 @@ import {
 import { type PreflightApi, runPreflight } from "./preflight";
 import type { RelayTimings } from "./relay-connection";
 import { type SwarmLocalSummary, summariseRun } from "./run-outcome";
+import { createRunProgressNotices } from "./run-progress";
 import {
   MAX_DESCRIPTION_LENGTH,
   parseSwarmLocalOptions,
@@ -160,7 +161,7 @@ export const runSwarmLocal = async (
     output.notice(warning);
   }
   output.notice(
-    "Keep this machine awake and this command running until the run finishes: sleeping or stopping it ends the run.",
+    "Keep this machine awake and this command running until the run finishes: sleeping or stopping it ends the run. On macOS, run it under `caffeinate -i` to prevent idle sleep (closing the lid still ends the run).",
   );
 
   const hello: HelloMessage = {
@@ -184,6 +185,11 @@ export const runSwarmLocal = async (
 
   const blockedLocalPorts = new Set<number>();
   let caseProgressShown = false;
+  let workerConnected = false;
+  const showRunProgress = createRunProgressNotices({
+    parallelism: settings.parallelism,
+    notice: output.notice,
+  });
   const session = new ConnectorSession({
     relayUrl: created.relayUrl,
     connectorToken: created.connectorToken,
@@ -203,7 +209,10 @@ export const runSwarmLocal = async (
         output.notice(
           `${message}. Reconnecting for up to ${secondsUntil(deadlineMs)}s…`,
         ),
-      onWorkerConnected: () => output.notice("The cloud worker connected."),
+      onWorkerConnected: () => {
+        workerConnected = true;
+        output.notice("The cloud worker connected.");
+      },
       onWorkerDisconnected: (deadlineMs) =>
         output.notice(
           deadlineMs == null
@@ -250,6 +259,8 @@ export const runSwarmLocal = async (
       .then((response) => {
         if (!isAgentSwarmRunProcessingResponse(response)) {
           session.markRunEnded();
+        } else if (workerConnected && !stopping) {
+          showRunProgress(response.message);
         }
       })
       .catch(() => undefined);

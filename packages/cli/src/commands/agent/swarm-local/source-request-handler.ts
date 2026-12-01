@@ -7,6 +7,7 @@ import {
   fileChangesLookupToJson,
   type SourceBackend,
 } from "@alwaysmeticulous/local-source";
+import { createSourceFilePager } from "./source-file-pages";
 
 /**
  * Bounds on what one `source` request can return, on top of the
@@ -44,6 +45,9 @@ export const createSourceRequestHandler = ({
 }) => {
   let active = 0;
   const waiting: (() => void)[] = [];
+  const pageSourceFiles = createSourceFilePager({
+    maxPageBytes: SOURCE_LIMITS.maxResponseBytes,
+  });
   return async (
     request: SourceRequestMessage,
   ): Promise<SourceResponseMessage> => {
@@ -64,7 +68,7 @@ export const createSourceRequestHandler = ({
       active++;
     }
     try {
-      return await serve(backend, request, log);
+      return await serve(backend, pageSourceFiles, request, log);
     } finally {
       const next = waiting.shift();
       if (next == null) {
@@ -76,17 +80,24 @@ export const createSourceRequestHandler = ({
   };
 };
 
+type SourceFilePager = ReturnType<typeof createSourceFilePager>;
+
 const serve = async (
   backend: SourceBackend,
+  pageSourceFiles: SourceFilePager,
   request: SourceRequestMessage,
   log: ((line: string) => void) | undefined,
 ): Promise<SourceResponseMessage> => {
   log?.(describeRequest(request));
   let result: unknown;
   try {
-    result = await callBackend(backend, request);
+    result = await callBackend(backend, pageSourceFiles, request);
   } catch (error) {
-    return { type: "response", ok: false, error: backendError(error) };
+    return {
+      type: "response",
+      ok: false,
+      error: backendError(error, request, log),
+    };
   }
   const size = jsonBytes(result);
   if (size > SOURCE_LIMITS.maxResponseBytes) {
@@ -111,6 +122,7 @@ const serve = async (
 
 const callBackend = async (
   backend: SourceBackend,
+  pageSourceFiles: SourceFilePager,
   request: SourceRequestMessage,
 ): Promise<unknown> => {
   switch (request.method) {
@@ -151,25 +163,64 @@ const callBackend = async (
         ),
       });
     case "listSourceFiles":
-      return backend.listSourceFiles();
+      return request.params == null
+        ? backend.listSourceFiles()
+        : pageSourceFiles(backend, request.params.cursor);
   }
 };
 
 type SourceError = Extract<SourceResponseMessage, { ok: false }>["error"];
 
-const backendError = (error: unknown): SourceError => {
+/**
+ * Only the backend's own messages about the request reach the worker. Any
+ * other error, such as a file system or git failure, can name absolute paths
+ * or quote git's output, so the worker gets a generic message and the details
+ * stay in the local log.
+ */
+const backendError = (
+  error: unknown,
+  request: SourceRequestMessage,
+  log: ((line: string) => void) | undefined,
+): SourceError => {
   const message = (
     error instanceof Error ? error.message : String(error)
   ).slice(0, 4096);
   if (isBadRequest(error)) {
     return { code: "bad-request", message };
   }
-  return {
-    code: message.startsWith("Path is outside the repository")
-      ? "not-allowed"
-      : "failed",
-    message,
-  };
+  if (message.startsWith("Path is outside the repository")) {
+    return { code: "not-allowed", message };
+  }
+  log?.(`Source: the ${request.method} request failed: ${message}`);
+  return { code: "failed", message: failedMessage(error, request) };
+};
+
+const ERROR_CODE_REASONS: Record<string, string> = {
+  EACCES: "permission denied",
+  EPERM: "permission denied",
+  ENOENT: "not found",
+  EISDIR: "is a directory",
+  ENOTDIR: "not a directory",
+  EMFILE: "too many open files",
+  ENFILE: "too many open files",
+};
+
+const failedMessage = (
+  error: unknown,
+  request: SourceRequestMessage,
+): string => {
+  const code =
+    typeof error === "object" && error != null
+      ? (error as { code?: unknown }).code
+      : undefined;
+  const reason = typeof code === "string" ? ERROR_CODE_REASONS[code] : null;
+  const path =
+    request.method === "readFile" || request.method === "listDir"
+      ? request.params.path
+      : undefined;
+  return `The ${request.method} request failed on the developer's machine${
+    path == null ? "" : ` for ${path}`
+  }${reason == null ? "" : `: ${reason}`}`;
 };
 
 /**
@@ -193,9 +244,9 @@ const jsonBytes = (value: unknown): number =>
   Buffer.byteLength(JSON.stringify(value) ?? "");
 
 /**
- * `fileChanges` and `listSourceFiles` take no parameters, so an oversized
- * result can't be narrowed by the worker: shorten it to fit instead, or
- * return null when that isn't possible.
+ * `fileChanges` and an unpaged `listSourceFiles` take no parameters, so an
+ * oversized result can't be narrowed by the worker: shorten it to fit
+ * instead, or return null when that isn't possible.
  */
 const fitUnnarrowableResult = (
   request: SourceRequestMessage,
@@ -307,6 +358,8 @@ const describeRequest = (request: SourceRequestMessage): string => {
     case "listDir":
       return `Source: listed ${request.params.path ?? "/"}${request.params.recursive === true ? " recursively" : ""}`;
     case "listSourceFiles":
-      return "Source: listed source files";
+      return request.params?.cursor == null
+        ? "Source: listed source files"
+        : "Source: sent the next page of source files";
   }
 };

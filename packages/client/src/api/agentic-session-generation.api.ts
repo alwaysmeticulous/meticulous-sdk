@@ -1,4 +1,7 @@
-import type { FlagOverrideInjectionRecord } from "@alwaysmeticulous/api";
+import type {
+  FlagOverrideInjectionRecord,
+  SessionRelevance,
+} from "@alwaysmeticulous/api";
 import { getErrorCode } from "@alwaysmeticulous/common";
 import { isFetchError, maybeEnrichFetchError } from "../errors";
 import type { MeticulousClient } from "../types/client.types";
@@ -1436,6 +1439,7 @@ export interface AgenticRunCaseAppLoadOverrides {
 
 export const AGENTIC_RUN_CRITICAL_FLOW_REPAIR_ACTIONS = [
   "replayed",
+  "skipped-relevance",
   "recompile-triggered",
   "repaired-stale",
   "repaired-intended",
@@ -1455,6 +1459,7 @@ export type AgenticRunCriticalFlowRepairAction =
  */
 export interface AgenticRunCriticalFlowMetadata {
   flowDescriptionId: string;
+  flowLineageId?: string;
   testcaseId?: string;
   flowTitle?: string;
   flowDescription?: string;
@@ -1588,6 +1593,13 @@ export interface AgenticRunResultCase {
   relevance?: AgenticRunCaseRelevance;
   /** One sentence backing `relevance`, naming the evidence that decided it. */
   relevanceRationale?: string;
+  /**
+   * Main-anchored PR relevance annotation assigned by the backend flow run
+   * plan for saved-flow replays. Absent for exploratory cases and non-PR runs.
+   */
+  relevanceToPR?: SessionRelevance;
+  /** Machine-readable reason backing `relevanceToPR`. */
+  relevanceReason?: string;
   /**
    * True when the planner built the case to carry out a check the pull
    * request description or the project's instructions explicitly asked for,

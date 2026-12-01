@@ -1,5 +1,13 @@
 # @alwaysmeticulous/custom-checks
 
+## 3.15.0
+
+### Patch Changes
+
+- Updated dependencies [[`c99a795`](https://github.com/alwaysmeticulous/meticulous/commit/c99a79590787f29df47c4b292d45bdced5e35b09), [`b63f75b`](https://github.com/alwaysmeticulous/meticulous/commit/b63f75b235f9bd10467104451b438989c14c8702), [`3e3197d`](https://github.com/alwaysmeticulous/meticulous/commit/3e3197dc71dca28f2cfa179b76b6be6c47708cd6)]:
+  - @alwaysmeticulous/client@3.15.0
+  - @alwaysmeticulous/downloading-helpers@3.15.0
+
 ## 3.14.1
 
 ### Patch Changes

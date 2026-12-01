@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalSourceBackend } from "./local-source-backend";
 
 const execFileAsync = promisify(execFile);
@@ -66,6 +66,24 @@ describe("LocalSourceBackend", () => {
       for (const diff of changes.byPath.values()) {
         expect(diff.startsWith("@@")).toBe(true);
       }
+    }
+  });
+
+  it("shares the diff across a burst of calls, then reads it again", async () => {
+    const startedAt = Date.now();
+    const now = vi.spyOn(Date, "now").mockReturnValue(startedAt);
+    try {
+      const first = await backend.fileChanges();
+      await writeFile(join(rootDir, "README.md"), "edited\n");
+      await expect(backend.fileChanges()).resolves.toBe(first);
+
+      now.mockReturnValue(startedAt + 60_000);
+      const later = await backend.fileChanges();
+      expect(
+        later.kind === "loaded" && later.byPath.get("README.md"),
+      ).toContain("+edited");
+    } finally {
+      now.mockRestore();
     }
   });
 
@@ -656,6 +674,70 @@ describe("LocalSourceBackend", () => {
       "-export const base = 1;",
     );
   }, 30_000);
+
+  describe("with git config that rewrites diffs", () => {
+    const previousExternalDiff = process.env["GIT_EXTERNAL_DIFF"];
+
+    beforeEach(async () => {
+      await writeFile(
+        join(rootDir, ".gitattributes"),
+        "*.enc diff=sopsdiffer\n",
+      );
+      await writeFile(join(rootDir, "config.enc"), "ENC[original]\n");
+      await git(rootDir, ["add", ".gitattributes", "config.enc"]);
+      await git(rootDir, ["commit", "-m", "encrypted"]);
+      await writeFile(join(rootDir, "config.enc"), "ENC[changed]\n");
+      await writeFile(join(rootDir, "new.enc"), "ENC[new]\n");
+      await git(rootDir, [
+        "config",
+        "diff.sopsdiffer.textconv",
+        "echo DECRYPTED; :",
+      ]);
+      await git(rootDir, ["config", "diff.external", "echo EXTERNAL; :"]);
+      await git(rootDir, ["config", "color.ui", "always"]);
+      await git(rootDir, ["config", "color.diff", "always"]);
+      process.env["GIT_EXTERNAL_DIFF"] = "echo ENV_EXTERNAL; :";
+      backend = new LocalSourceBackend(rootDir, "base");
+    });
+
+    afterEach(() => {
+      if (previousExternalDiff == null) {
+        delete process.env["GIT_EXTERNAL_DIFF"];
+      } else {
+        process.env["GIT_EXTERNAL_DIFF"] = previousExternalDiff;
+      }
+    });
+
+    it("lists the changed files", async () => {
+      await expect(backend.changedFiles()).resolves.toEqual({
+        files: [
+          { filename: ".gitattributes", status: "added" },
+          { filename: "config.enc", status: "added" },
+          { filename: "src/base.ts", status: "modified" },
+          { filename: "src/committed.ts", status: "added" },
+          { filename: "new.enc", status: "added" },
+          { filename: "src/untracked.ts", status: "added" },
+        ],
+      });
+    });
+
+    it("serves git's raw, uncolored patch of the stored bytes", async () => {
+      const changes = await backend.fileChanges();
+      if (changes.kind !== "loaded") {
+        throw new Error("Expected file changes to load");
+      }
+      expect(changes.byPath.get("config.enc")).toBe(
+        "@@ -0,0 +1 @@\n+ENC[changed]\n",
+      );
+      expect(changes.byPath.get("new.enc")).toBe("@@ -0,0 +1 @@\n+ENC[new]\n");
+      expect(changes.byPath.get("src/base.ts")).toBe(
+        "@@ -1 +1 @@\n-export const base = 1;\n+export const base = 2;\n",
+      );
+      expect(changes.byPath.get("src/untracked.ts")).toBe(
+        "@@ -0,0 +1 @@\n+export const needle = true;\n",
+      );
+    });
+  });
 
   it("does not follow a symlink out of the repository", async () => {
     const outsideDir = await mkdtemp(join(tmpdir(), "local-source-outside-"));

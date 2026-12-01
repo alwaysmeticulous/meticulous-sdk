@@ -45,6 +45,9 @@ export class FakeRelay {
   refuseUpgradesWith: number | null = null;
   /** When true, upgrades wait, mid-handshake, until `releaseUpgrades()`. */
   holdUpgrades = false;
+  /** When true, the connector's socket is dropped as soon as it opens, as a bad proxy might. */
+  dropConnectorOnOpen = false;
+  droppedConnectorConnections = 0;
   private readonly heldUpgrades: Array<{
     upgrade: () => void;
     socket: Duplex;
@@ -146,10 +149,14 @@ export class FakeRelay {
       .map((frame) => frame.message);
   }
 
-  /** Drops the connector's socket as a network failure would. */
-  dropConnector(): void {
+  /** Drops the connector's socket as a network failure would, or closes it with `code`. */
+  dropConnector(code?: number): void {
     delete this.hellos.connector;
-    this.peers.connector?.terminate();
+    if (code == null) {
+      this.peers.connector?.terminate();
+    } else {
+      this.peers.connector?.close(code);
+    }
   }
 
   async close(): Promise<void> {
@@ -164,6 +171,11 @@ export class FakeRelay {
   }
 
   private onConnection(role: Role, ws: WebSocket): void {
+    if (role === "connector" && this.dropConnectorOnOpen) {
+      this.droppedConnectorConnections += 1;
+      ws.terminate();
+      return;
+    }
     this.peers[role]?.close(RELAY_CLOSE_CODES.replaced);
     this.peers[role] = ws;
     if (role === "connector") {
