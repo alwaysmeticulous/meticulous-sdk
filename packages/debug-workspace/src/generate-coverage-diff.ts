@@ -1,6 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
 import chalk from "chalk";
+import {
+  ANNOTATED_PR_DIFF_LEGEND,
+  annotatePrDiffWithCoverage,
+} from "./annotate-pr-diff-coverage";
 import { DEBUG_DATA_DIRECTORY } from "./debug-constants";
 import type { DebugContext } from "./debug.types";
 import type {
@@ -16,10 +20,22 @@ import {
   type LineRange,
 } from "./line-ranges";
 import { parsePrDiff, type PrDiffFile } from "./parse-pr-diff";
+import { readFullPrDiff, readKeptPrDiff } from "./trim-pr-diff";
 
 const MAX_FILES_PER_SECTION = 100;
 const SOURCE_FILE_EXTENSION = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/;
-const TEST_FILE = /(?:^|\/)__tests__\/|\.(?:test|spec)\.[^/]+$/;
+// Source files that never run in the browser: tests, stories, mocks, end-to-end
+// suites, type declarations, build and tool configs, and scripts.
+const NON_BROWSER_SOURCE_FILE = new RegExp(
+  [
+    /(?:^|\/)(?:__tests__|__mocks__|__fixtures__|e2e|cypress|playwright|tests?|scripts)\//
+      .source,
+    /\.(?:test|spec|stories|story|e2e|cy)\.[^/]+$/.source,
+    /\.d\.[cm]?ts$/.source,
+    /(?:^|\/)[^/]*\.config\.[cm]?[jt]s$/.source,
+    /(?:^|\/)\.[^/]*rc\.[cm]?[jt]s$/.source,
+  ].join("|"),
+);
 
 /**
  * Writes `coverage-diff/<head>-vs-<base>.txt` per replay diff, from the
@@ -34,10 +50,9 @@ export const generateCoverageDiff = (
   repoCoverage: RepoCoverageByPair,
 ): void => {
   const debugDataDir = join(workspaceDir, DEBUG_DATA_DIRECTORY);
-  const prDiffPath = join(debugDataDir, "pr-diff.txt");
-  const prFiles = existsSync(prDiffPath)
-    ? parsePrDiff(readFileSync(prDiffPath, "utf8")).filter(isAppSourceFile)
-    : null;
+  const fullPrDiff = readFullPrDiff(debugDataDir);
+  const prFiles = fullPrDiff != null ? parsePrDiff(fullPrDiff) : null;
+  const keptPrDiff = readKeptPrDiff(debugDataDir);
 
   const outDir = join(debugDataDir, "coverage-diff");
   let count = 0;
@@ -68,6 +83,21 @@ export const generateCoverageDiff = (
       [...HEADER, ...sections].join("\n") + "\n",
     );
     count++;
+    if (keptPrDiff != null && coverage.wholeReplay.kind === "available") {
+      const { head, base } = coverage.wholeReplay;
+      const annotated = annotatePrDiffWithCoverage({
+        prDiff: keptPrDiff,
+        head,
+        base,
+        isBrowserFile: (path) => isBrowserPath(path, head, base),
+      });
+      if (annotated.length > 0) {
+        writeFileSync(
+          join(outDir, `${label}.pr-diff.txt`),
+          [...ANNOTATED_PR_DIFF_LEGEND, ...annotated].join("\n") + "\n",
+        );
+      }
+    }
   }
   if (count > 0) {
     console.log(
@@ -88,7 +118,7 @@ const HEADER = [
 const formatScopeDiff = (
   title: string,
   result: RepoCoverageResult,
-  prFiles: PrDiffFile[] | null,
+  allPrFiles: PrDiffFile[] | null,
 ): string[] => {
   const lines = [`=== ${title}`];
   if (result.kind === "unavailable") {
@@ -97,12 +127,23 @@ const formatScopeDiff = (
   const { head, base } = result;
 
   const prPaths = new Set<string>();
-  if (prFiles != null) {
-    lines.push("", "== Lines the PR changed that executed");
-    for (const prFile of prFiles) {
+  if (allPrFiles != null) {
+    allPrFiles.forEach((prFile) =>
       [prFile.headPath, prFile.basePath].forEach(
         (path) => path != null && prPaths.add(path),
+      ),
+    );
+    const prFiles = allPrFiles.filter((prFile) =>
+      isBrowserPrFile(prFile, head, base),
+    );
+    const skippedPrFileCount = allPrFiles.length - prFiles.length;
+    lines.push("", "== Lines the PR changed that executed");
+    if (skippedPrFileCount > 0) {
+      lines.push(
+        `(${skippedPrFileCount} PR file(s) not listed: neither replay executed them, and they don't run in the browser, e.g. tests, stories, configs, type declarations, styles or non-JS files)`,
       );
+    }
+    for (const prFile of prFiles) {
       if (prFile.addedLines.length === 0 && prFile.removedLines.length === 0) {
         continue;
       }
@@ -181,12 +222,26 @@ const formatChangedLines = (
     : `${executed.length} of ${changed.length} ${kind} lines executed: ${formatLines(executed)}`;
 };
 
-// Only files that can run in the browser: lockfiles, configs and tests never
-// show up in coverage.
-const isAppSourceFile = (prFile: PrDiffFile): boolean => {
-  const path = prFile.headPath ?? prFile.basePath ?? "";
-  return SOURCE_FILE_EXTENSION.test(path) && !TEST_FILE.test(path);
-};
+// A PR file is browser code if either replay executed it; only for files
+// neither executed does the path decide (lockfiles, configs and tests never
+// show up in coverage).
+const isBrowserPrFile = (
+  prFile: PrDiffFile,
+  head: RepoCoverage,
+  base: RepoCoverage,
+): boolean =>
+  [prFile.headPath, prFile.basePath].some(
+    (path) => path != null && (head.has(path) || base.has(path)),
+  ) || looksLikeBrowserPath(prFile.headPath ?? prFile.basePath ?? "");
+
+const isBrowserPath = (
+  path: string,
+  head: RepoCoverage,
+  base: RepoCoverage,
+): boolean => head.has(path) || base.has(path) || looksLikeBrowserPath(path);
+
+const looksLikeBrowserPath = (path: string): boolean =>
+  SOURCE_FILE_EXTENSION.test(path) && !NON_BROWSER_SOURCE_FILE.test(path);
 
 const capped = (lines: string[]): string[] =>
   lines.length > MAX_FILES_PER_SECTION

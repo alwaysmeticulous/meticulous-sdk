@@ -1,5 +1,11 @@
 # @alwaysmeticulous/backend-recorder-workerd
 
+## 3.16.0
+
+### Minor Changes
+
+- [#17714](https://github.com/alwaysmeticulous/meticulous/pull/17714) [`25898e0`](https://github.com/alwaysmeticulous/meticulous/commit/25898e0a3d0fba2eda6911bc540b5db68e77cc74) Thanks [@dennysem](https://github.com/dennysem)! - The Agent swarm interceptor protocol types gain optional fields for outbound calls caught by the interceptor's outbound proxy rather than by a recorder in the app: `transport` and `component` on `OutboundFetchAgentSwarmTestingRequest`, and `transport`, `component`, `answeredBy` (the new `BeMockCallAnsweredBy` type) and `blocked` on `BeMockCall`, whose mocked calls can also carry an `error`. The shim's behaviour and the sidecar protocol version are unchanged.
+
 ## 3.12.0
 
 ### Minor Changes

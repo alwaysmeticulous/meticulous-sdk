@@ -142,7 +142,8 @@ const downloadReplays = async (
 // of data we already have; `diffs/` only stores pixel-diff PNG overlays the
 // agent can't act on (the actionable info is in `debug-data/diffs/*.summary.json`
 // and the DOM diffs); `stackTraces` holds unmapped, minified frames, while the
-// timeline's error entries carry source-mapped stacks.
+// timeline's error entries carry source-mapped stacks. Replays since 2026-11-18
+// bundle it into `debugFiles`, so their `stack-traces.ndjson` still arrives.
 const DEBUG_WORKSPACE_EXCLUDED_FILE_TYPES: ReadonlySet<ReplayFileType> =
   new Set<ReplayFileType>([
     "playbackData",

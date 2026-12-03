@@ -390,6 +390,30 @@ export interface ReplayExecutionOptions {
    */
   enablePerScreenshotCoverage?: boolean;
 
+  /**
+   * If true, skips capturing each screenshot's DOM-relevant stylesheet
+   * metadata (`relevantStylesheetContent`, `stylesheetRuleMatches`). Set on
+   * session-selection runs, whose replays are never shown to users.
+   */
+  disableRelevantStylesheetContent?: boolean;
+
+  /**
+   * If true, the replay skips artifacts session selection never reads. It
+   * collects no custom-check snapshots, writes no playback data, and uploads
+   * the debug files (logs, cookies, stack traces, launch params) only when the
+   * replay timed out, hit a replay-killing error, was inaccurate or has
+   * screenshot diffs. Set on session-selection runs, whose replays are never
+   * shown to users.
+   */
+  skipArtifactsUnreadBySelection?: boolean;
+
+  /**
+   * If true, skips mapping each screenshot's JS coverage to original sources
+   * (`mapped-per-screenshot-js-coverage`). The replay's merged coverage is
+   * still collected and mapped.
+   */
+  skipPerScreenshotMappedCoverage?: boolean;
+
   networkDebuggingOptions?: NetworkDebuggingOptions;
 
   companionAssetsInfo?: CompanionAssetsInfo;

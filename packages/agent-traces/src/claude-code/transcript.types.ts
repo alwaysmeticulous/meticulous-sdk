@@ -24,6 +24,8 @@ export interface UserEntry {
   uuid: string | null;
   timestamp: string | null;
   isMeta: boolean;
+  /** On a meta line, the tool call that injected it (e.g. a `Skill` call). */
+  sourceToolUseId: string | null;
   isCompactSummary: boolean;
   originKind: string | null;
   blocks: UserBlock[];

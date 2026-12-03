@@ -18,6 +18,9 @@ export interface PositionedTimelineEntry {
   fileIndex: number;
 }
 
+/** A timeline entry's kind-specific detail, as one line of text. */
+export type FormatDetail = (entry: TimelineEntry) => string;
+
 export interface ReplayDiffInfo {
   id: string;
   headReplayId: string;

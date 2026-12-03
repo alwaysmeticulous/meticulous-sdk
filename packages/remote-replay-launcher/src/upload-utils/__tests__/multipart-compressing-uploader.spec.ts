@@ -2,12 +2,17 @@ import { randomBytes } from "crypto";
 import { mkdir, writeFile, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
-import { PassThrough, Readable } from "stream";
+import { PassThrough, Readable, Writable } from "stream";
+import { pipeline } from "stream/promises";
 import { inflateRawSync } from "zlib";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { MultipartCompressingUploaderArgs } from "../multipart-compressing-uploader";
 import { MultipartCompressingUploader } from "../multipart-compressing-uploader";
 import { requestUploadPart } from "@alwaysmeticulous/client";
+import {
+  createTarArchiveDecompression,
+  isZstdSupported,
+} from "@alwaysmeticulous/common";
 
 vi.mock("@alwaysmeticulous/client", async () => {
   const actual = await vi.importActual("@alwaysmeticulous/client");
@@ -50,6 +55,7 @@ describe("MultipartCompressingUploader", () => {
       uploadChunkSize: 10 * 1024 * 1024, // 10MB
       awsUploadId: "upload-123",
       uploadId: "id-123",
+      archiveType: "tar.d",
       client: {} as any,
       uploadBufferToSignedUrl: (url: string, buffer: Buffer) => {
         uploadedParts.push({ url, size: buffer.length });
@@ -192,6 +198,64 @@ describe("MultipartCompressingUploader", () => {
       expect(tar.includes("hello hello hello")).toBe(true);
       expect(tar.length).toBeGreaterThan(4 * 1024 * 1024);
     });
+
+    // Readers reject anything but one complete zstd frame. A writer that
+    // emits several frames, e.g. when its last small chunks are still queued
+    // as it ends, would break every replay of the build.
+    it.skipIf(!isZstdSupported())(
+      "produces tar.zst parts that the archive readers decode to exactly the tar stream",
+      async () => {
+        const chunks = [
+          ...Array.from({ length: 4 }, () => randomBytes(1024 * 1024)),
+          Buffer.from("hello ".repeat(10_000)),
+          Buffer.alloc(1024),
+        ];
+        const tarStream = new PassThrough();
+        const parts: Array<{ url: string; buffer: Buffer }> = [];
+
+        const uploader = createUploader({
+          folderPath: undefined,
+          tarStream,
+          archiveType: "tar.zst",
+          uploadChunkSize: 5 * 1024 * 1024,
+          uploadPartUrls: Array.from(
+            { length: 10 },
+            (_, i) => `https://example.com/p${i + 1}`,
+          ),
+          uploadBufferToSignedUrl: (url, buffer) => {
+            parts.push({ url, buffer });
+            return Promise.resolve(`etag-${url}`);
+          },
+        });
+        const executing = uploader.execute();
+        for (const chunk of chunks) {
+          tarStream.write(chunk);
+        }
+        tarStream.end();
+        const { eTags } = await executing;
+
+        const byPartNumber = new Map(
+          parts.map(({ url, buffer }) => [`etag-${url}`, buffer]),
+        );
+        const archive = Buffer.concat(
+          eTags.map((eTag) => byPartNumber.get(eTag)!),
+        );
+        const tarChunks: Buffer[] = [];
+        await pipeline([
+          Readable.from([archive]),
+          ...createTarArchiveDecompression("tar.zst").transforms,
+          new Writable({
+            write(chunk: Buffer, _encoding, callback) {
+              tarChunks.push(chunk);
+              callback();
+            },
+          }),
+        ]);
+        expect(Buffer.concat(tarChunks).equals(Buffer.concat(chunks))).toBe(
+          true,
+        );
+      },
+    );
 
     it("uses the pre-signed URL that matches each full-size part's number", async () => {
       await writeIncompressibleFiles(8, 2 * 1024 * 1024);

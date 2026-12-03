@@ -96,15 +96,17 @@ const makeSingleRequest = async <T>(
       callerSignal.addEventListener("abort", forwardAbort, { once: true });
     }
   }
+  const timeoutMs = timeout ?? DEFAULT_TIMEOUT;
   const timeoutId = setTimeout(() => {
     controller.abort();
-  }, timeout ?? DEFAULT_TIMEOUT);
+  }, timeoutMs);
   let response: Awaited<ReturnType<typeof meticulousFetch>>;
   try {
-    response = await meticulousFetch(url, {
-      ...options,
-      signal: controller.signal,
-    });
+    response = await meticulousFetch(
+      url,
+      { ...options, signal: controller.signal },
+      { timeoutMs },
+    );
   } finally {
     // Also on a failed or aborted fetch: the timer is ref'd, so leaking it
     // would keep the caller's process alive for the rest of the timeout.

@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from "fs";
-import { join } from "path";
 import type {
   FileWithCompactRanges,
   MeticulousClient,
@@ -10,14 +8,10 @@ import {
 } from "@alwaysmeticulous/client";
 import chalk from "chalk";
 import pLimit from "p-limit";
-import { DEBUG_DATA_DIRECTORY } from "./debug-constants";
 import type { DebugContext } from "./debug.types";
 import type { LineRange } from "./line-ranges";
-import type { ScreenshotIdentifier } from "./screenshot-identifier";
-import {
-  screenshotIdentifierToBackendName,
-  screenshotIdentifierToFilename,
-} from "./screenshot-identifier";
+import { findTargetScreenshotIdentifier } from "./resolve-target-screenshot";
+import { screenshotIdentifierToBackendName } from "./screenshot-identifier";
 
 const POLL_INTERVAL_MS = 10_000;
 const POLL_TIMEOUT_MS = 3 * 60_000;
@@ -184,36 +178,16 @@ const toRepoCoverage = (files: FileWithCompactRanges[]): RepoCoverage =>
 const findBackendScreenshotName = (
   workspaceDir: string,
   replayDiffId: string,
-  screenshotFilename: string,
+  target: string,
 ): string | undefined => {
-  const diffPath = join(
+  const identifier = findTargetScreenshotIdentifier(
     workspaceDir,
-    DEBUG_DATA_DIRECTORY,
-    "diffs",
-    `${replayDiffId}.json`,
+    replayDiffId,
+    target,
   );
-  if (!existsSync(diffPath)) {
-    return undefined;
-  }
-  try {
-    const raw = JSON.parse(readFileSync(diffPath, "utf8")) as {
-      data?: {
-        screenshotDiffResults?: Array<{ identifier?: ScreenshotIdentifier }>;
-      };
-    };
-    const identifier = (raw.data?.screenshotDiffResults ?? [])
-      .map((result) => result.identifier)
-      .find(
-        (candidate) =>
-          candidate != null &&
-          screenshotIdentifierToFilename(candidate) === screenshotFilename,
-      );
-    return identifier != null
-      ? (screenshotIdentifierToBackendName(identifier) ?? undefined)
-      : undefined;
-  } catch {
-    return undefined;
-  }
+  return identifier != null
+    ? (screenshotIdentifierToBackendName(identifier) ?? undefined)
+    : undefined;
 };
 
 const sleep = (ms: number): Promise<void> =>

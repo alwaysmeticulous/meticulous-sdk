@@ -503,6 +503,23 @@ export type BeMockCall = {
   method: string;
   url: string;
   requestBody?: CapturedBody;
+  /** See {@link OutboundFetchAgentSwarmTestingRequest.transport}. */
+  transport?: "proxy";
+  /** On a proxied call: the component whose app made it. */
+  component?: string;
+  /**
+   * On a proxied call: whose be-mock decided it. Every installed be-mock is
+   * offered a proxied call and the first answer in install order wins, so
+   * every be-mock's report lists it. `"none"`: no be-mock answered, so the
+   * call was blocked or passed through by default.
+   */
+  answeredBy?: BeMockCallAnsweredBy;
+  /**
+   * On a proxied call: its host is on the component's blocklist, so instead
+   * of reaching the real service it got the interceptor's 502 (`result`). Set
+   * on a passthrough only: a be-mock may still mock a blocked host.
+   */
+  blocked?: boolean;
 } & (
   | {
       /** interceptRequest's response was served. */
@@ -513,6 +530,11 @@ export type BeMockCall = {
        * backend default served it: the recorded session the response came from.
        */
       recordedSessionId?: string;
+      /**
+       * On a proxied call another case answered: why this case's be-mock
+       * gave no usable answer (it threw, timed out or answered unusably).
+       */
+      error?: string;
     }
   | {
       /**
@@ -529,6 +551,9 @@ export type BeMockCall = {
       result?: AgentSwarmTestingPassthroughResult;
     }
 );
+
+/** Whose be-mock answered a proxied call; see {@link BeMockCall.answeredBy}. */
+export type BeMockCallAnsweredBy = "this-case" | "another-case" | "none";
 
 /**
  * How a passed-through call ended: the real service's status, or the error the
@@ -692,6 +717,18 @@ export interface OutboundFetchAgentSwarmTestingRequest {
    * Absent on a recorder older than this field.
    */
   requestHeaders?: Record<string, string>;
+  /**
+   * `"proxy"` when the interceptor's outbound proxy caught the call, on a
+   * full-stack run where no recorder runs in the app. Such a call carries no
+   * `frontendSessionId`: every installed be-mock is offered it, and the first
+   * answer in install order wins. Absent on a call a recorder in the app sent.
+   */
+  transport?: "proxy";
+  /**
+   * On a proxied call: the component whose app made it, so one be-mock that
+   * serves several components can tell their calls apart.
+   */
+  component?: string;
 }
 
 /**

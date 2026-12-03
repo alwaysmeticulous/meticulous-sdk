@@ -1,5 +1,18 @@
 # @alwaysmeticulous/remote-replay-launcher
 
+## 3.16.0
+
+### Minor Changes
+
+- [#20139](https://github.com/alwaysmeticulous/meticulous/pull/20139) [`7c892ee`](https://github.com/alwaysmeticulous/meticulous/commit/7c892ee19bb9a0eaea997afcf15a4230f7b93e48) Thanks [@narobertson42](https://github.com/narobertson42)! - Upload builds as zstd-compressed `tar.zst` archives on Node 22.15 and later: about 6–50% smaller, and about half the CPU to compress. Falls back to `tar.d` on older Node, when the backend doesn't accept `tar.zst`, or when `METICULOUS_UPLOAD_COMPRESSION=deflate` is set.
+
+### Patch Changes
+
+- Updated dependencies [[`83a6095`](https://github.com/alwaysmeticulous/meticulous/commit/83a60955f076ee766901a221c47a230f2a87aa5d), [`3a948ee`](https://github.com/alwaysmeticulous/meticulous/commit/3a948eee2284b2a3c458a47e38480791abce218e), [`ade2be9`](https://github.com/alwaysmeticulous/meticulous/commit/ade2be9591a4c9ef79e0a45c60c7f0a397ac649a), [`5e66920`](https://github.com/alwaysmeticulous/meticulous/commit/5e66920a34c2ba6999b24b02182048b727143fac), [`6d14662`](https://github.com/alwaysmeticulous/meticulous/commit/6d146623f4fd070ed914b52f1f746a9abf63458e), [`4308a6c`](https://github.com/alwaysmeticulous/meticulous/commit/4308a6c0b4ccc85bbdd868272e7cd2649fb8b800), [`c560b8d`](https://github.com/alwaysmeticulous/meticulous/commit/c560b8d7813b9f6ece919203c2788d6b5cdb250f), [`fb8cdd8`](https://github.com/alwaysmeticulous/meticulous/commit/fb8cdd8e73458ef3e8425fe51834401d7244fb5a), [`fb8cdd8`](https://github.com/alwaysmeticulous/meticulous/commit/fb8cdd8e73458ef3e8425fe51834401d7244fb5a), [`d53d432`](https://github.com/alwaysmeticulous/meticulous/commit/d53d4323e041ce295f39ae155d22e3f203839e7e), [`7c892ee`](https://github.com/alwaysmeticulous/meticulous/commit/7c892ee19bb9a0eaea997afcf15a4230f7b93e48)]:
+  - @alwaysmeticulous/api@3.16.0
+  - @alwaysmeticulous/common@3.16.0
+  - @alwaysmeticulous/client@3.16.0
+
 ## 3.15.0
 
 ### Patch Changes

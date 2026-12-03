@@ -15,7 +15,6 @@ import {
 import { logProgress } from "@alwaysmeticulous/common";
 import { uploadAssetBytesFromDirectory } from "./asset-upload-utils";
 import { pushContainerImage } from "./upload-container";
-import { UPLOAD_ARCHIVE_FILE_FORMAT } from "./upload-utils/multipart-compressing-uploader";
 
 export interface UploadBuildOptions extends ProjectIdentifier {
   apiToken: string | null | undefined;
@@ -133,20 +132,19 @@ const uploadAssetBuild = async ({
 
   const apiToken = getApiToken(apiToken_);
   const client = createClient({ apiToken });
-  const { uploadId, multipartUploadInfo } = await uploadAssetBytesFromDirectory(
-    {
+  const { uploadId, multipartUploadInfo, archiveType } =
+    await uploadAssetBytesFromDirectory({
       client,
       folderPath,
       ...(projectId ? { projectId } : {}),
-    },
-  );
+    });
 
   const deployment = await agentUploadAssetBuild({
     client,
     uploadId,
     commitSha,
     rewrites: rewrites ?? [],
-    archiveType: UPLOAD_ARCHIVE_FILE_FORMAT,
+    archiveType,
     multipartUploadInfo,
     // `agentUploadAssetBuild` (agent namespace) takes the flexible `project`
     // override, unlike the project-deployment calls above.

@@ -28,6 +28,12 @@ export interface ChunkedDownloadResponse {
    */
   assetChunkNames?: string[];
   metadata: AssetUploadMetadata;
+  /**
+   * These chunks were cut from a single-archive upload, which is still
+   * available. A caller that can't serve them lazily should ask again without
+   * `allowRepackedChunks` and download that archive instead.
+   */
+  repackedFromSingleArchive?: boolean;
 }
 
 export type DownloadDeploymentResponse =

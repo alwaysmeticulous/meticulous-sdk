@@ -2112,6 +2112,53 @@ export interface AgenticRunTreeNode {
   trace?: AgenticRunTrace;
 }
 
+export type AgenticRunPreplanDecision =
+  | "direct_executed"
+  | "fallback"
+  | "skipped";
+
+/**
+ * Push-time change-analysis pre-planner trace and the worker's direct
+ * execution decision, embedded alongside the worker's own traces without
+ * mutating `planner.usage`.
+ */
+export interface AgenticRunPreplanTrace {
+  decision: AgenticRunPreplanDecision;
+  /**
+   * Why direct execution ran, fell back to the root planner, or was skipped
+   * (e.g. `"eligible"`, `"nothing_to_test"`, `"stale_pr_context"`,
+   * `"planner_inputs_mismatch"`, `"full_suite_covered"`).
+   */
+  reason: string;
+  /** True when the run inherited testcases or retired flows from a prior run. */
+  inherited?: boolean;
+  /** True when direct execution ended the run nothing-to-test. */
+  concludedNotTestable?: boolean;
+  /**
+   * Pre-planner (or combined EEL+pre-plan) conversation transcript and total
+   * loop usage; omitted when `preplan-trace.json` could not be fetched.
+   */
+  trace?: AgenticRunTrace;
+  /**
+   * Phase 2 (proposed-suite) incremental usage when `combinedWithEel` is
+   * `true` and Phase 2 started, separated from `trace.usage` so consumers can
+   * attribute only the pre-plan's own spend without double-counting EEL.
+   */
+  phaseTwoUsage?: AgenticRunTraceUsage;
+  /** Index into `trace.events` where Phase 2 started on combined runs. */
+  phaseBoundaryEventIndex?: number;
+  llmModel?: string;
+  llmRoute?: "openrouter" | "bedrock";
+  combinedWithEel?: boolean;
+  startedAtMs?: number;
+  endedAtMs?: number;
+  durationMs?: number;
+  wrapUpReason?: string;
+  errorMessage?: string;
+  /** Present when the preplan came from another project in a shared group. */
+  sharedFromProjectId?: string;
+}
+
 /** Transcripts of the run's agents: the root node and each case's node. */
 export interface AgenticRunTraces {
   planner: AgenticRunTrace;
@@ -2120,6 +2167,11 @@ export interface AgenticRunTraces {
   nodes?: AgenticRunTreeNode[];
   /** Independent verification traces for cases originally reported as failed. */
   checks?: AgenticRunCaseTrace[];
+  /**
+   * Push-time change-analysis pre-planner trace and worker direct-execution
+   * decision, when `preplan-trace.json` was available or direct execution ran.
+   */
+  preplan?: AgenticRunPreplanTrace;
 }
 
 /**
@@ -2689,6 +2741,14 @@ export interface AgenticChangeAnalysisLoopResult {
   envelopeUrl: string | null;
 }
 
+export interface AgenticChangeAnalysisPreplanResult extends AgenticChangeAnalysisLoopResult {
+  /**
+   * Presigned download of `preplan-trace.json`; null (or unset from an
+   * older backend) when none was written.
+   */
+  traceUrl?: string | null;
+}
+
 export type GetAgenticChangeAnalysisResponse =
   | {
       status: "ready";
@@ -2700,7 +2760,7 @@ export type GetAgenticChangeAnalysisResponse =
        * The preplan step's result; its envelope is `preplan.json`. Null when
        * the analysis records no preplan step.
        */
-      preplan: AgenticChangeAnalysisLoopResult | null;
+      preplan: AgenticChangeAnalysisPreplanResult | null;
     }
   | { status: "processing" }
   | {

@@ -5,7 +5,8 @@ import {
   asRecord,
   asString,
 } from "../../utils/json-guards";
-import { cleanUserText, splitRedactedReasoning } from "./clean-message-text";
+import { splitRedactedReasoning } from "./clean-message-text";
+import { toUserEntry } from "./to-user-entry";
 import type {
   CursorAssistantEntry,
   CursorToolUse,
@@ -73,7 +74,7 @@ const toEntry = (record: JsonRecord): CursorTranscriptEntry | null => {
   }
   switch (record["role"]) {
     case "user":
-      return { kind: "user", ...cleanUserText(joinTexts(blocks)) };
+      return toUserEntry(joinTexts(blocks));
     case "assistant":
       return toAssistantEntry(blocks);
     default:

@@ -158,6 +158,14 @@ export interface AdoptedReplay {
   replayDiffId: string;
   headFrameExecutionSha: string;
   baseFrameExecutionSha: string;
+  /** 1-indexed hop count of this adoption (1 = copied from an executed donor). */
+  hopCount?: number;
+  /** Test run that originally executed `headReplayId`. */
+  originHeadTestRunId?: string;
+  /** Base test run that originally executed `baseReplayId`. */
+  originBaseTestRunId?: string;
+  /** Epoch ms when the origin head test run executed. */
+  originExecutedAt?: number;
 }
 
 export interface TestCaseReplayOptions extends Partial<ScreenshotDiffOptions> {

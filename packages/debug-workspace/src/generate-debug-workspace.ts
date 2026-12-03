@@ -28,6 +28,7 @@ import {
 } from "./build-screenshot-map";
 import { DEBUG_DATA_DIRECTORY } from "./debug-constants";
 import type { DebugContext } from "./debug.types";
+import { copyTargetScreenshotImages } from "./copy-target-screenshot-images";
 import { describeSessionVariant } from "./describe-session-variant";
 import { pickExistingPaths } from "./existing-paths";
 import { extractScreenshotDomFiles } from "./extract-screenshot-dom-files";
@@ -37,8 +38,19 @@ import { generateCoverageDiff } from "./generate-coverage-diff";
 import { generateDebugDerivedFiles } from "./generate-debug-derived-files";
 import { generateDiffSummaries } from "./generate-diff-summaries";
 import { generateErrorsDiff } from "./generate-errors-diff";
+import { generateHeadVsBase } from "./generate-head-vs-base";
+import type { HeadVsBaseMap } from "./generate-head-vs-base.types";
 import { writeSessionRequests } from "./generate-session-requests";
+import { filterLogLines } from "./log-noise";
 import { parseMeticulousSha } from "./meticulous-sha";
+import { redactUrlSecrets } from "./redact-url-secrets";
+import {
+  SCREENSHOT_MAP_FILE,
+  selectRelevantDomDiffs,
+  selectRelevantScreenshots,
+  writeScreenshotMapTsv,
+} from "./screenshot-map-files";
+import { trimPrDiff } from "./trim-pr-diff";
 
 export interface FileMetadataEntry {
   path: string;
@@ -95,8 +107,16 @@ export interface GenerateDebugWorkspaceOptions {
         screenshotMap: Record<string, ScreenshotMapEntry>,
         replayComparison: ReplayComparisonEntry[],
         domDiffMap: DomDiffMap,
+        extras: ContextJsonExtras,
       ) => void)
     | undefined;
+}
+
+/** Workspace facts added after the original `writeContextJson` signature. */
+export interface ContextJsonExtras {
+  headVsBase: HeadVsBaseMap;
+  /** Workspace paths of the targeted screenshot's head and base PNGs. */
+  screenshotImages: string[];
 }
 
 export interface GenerateDebugWorkspaceResult {
@@ -120,6 +140,7 @@ export const generateDebugWorkspace = async (
   generateFilteredLogs(workspaceDir);
   generateDiffSummaries(workspaceDir);
   generatePrDiff(debugContext, workspaceDir);
+  trimPrDiff(join(workspaceDir, DEBUG_DATA_DIRECTORY));
   const hasPrDiff = existsSync(
     join(workspaceDir, DEBUG_DATA_DIRECTORY, "pr-diff.txt"),
   );
@@ -165,7 +186,13 @@ export const generateDebugWorkspace = async (
   generateDebugDerivedFiles(workspaceDir);
   generateErrorsDiff(debugContext, workspaceDir);
   generateCoverageDiff(debugContext, workspaceDir, repoCoverage);
+  const headVsBase = generateHeadVsBase(debugContext, workspaceDir);
+  const screenshotImages = copyTargetScreenshotImages(
+    debugContext,
+    workspaceDir,
+  );
   const screenshotMap = buildScreenshotMap(workspaceDir, carriedForward);
+  writeScreenshotMapTsv(workspaceDir, screenshotMap);
   const replayComparison = buildReplayComparison(workspaceDir);
   const fileMetadata = collectFileMetadata(debugContext, workspaceDir);
 
@@ -175,9 +202,10 @@ export const generateDebugWorkspace = async (
     workspaceDir,
     fileMetadata,
     options.projectRepoDir,
-    screenshotMap,
+    selectRelevantScreenshots(screenshotMap, debugContext, workspaceDir),
     replayComparison,
-    domDiffMap,
+    selectRelevantDomDiffs(domDiffMap, debugContext, workspaceDir),
+    { headVsBase, screenshotImages },
   );
 
   copyClaudeSubdir(workspaceDir, "agents", templates, { conditions });
@@ -913,73 +941,6 @@ const redactLogCredentialsInNdjsonFile = (filePath: string): boolean => {
   }
 };
 
-const LOG_NOISE_PATTERNS = [
-  // Meticulous secure tunnel hosts: no longer created, but older replays still log them.
-  /https?:\/\/[a-z0-9]+-[a-z0-9-]+-[a-z0-9]+\.tunnel-\d+\.tunnels\.meticulous\.ai/g,
-  /https?:\/\/[a-z0-9]+\.tunnel-\d+[^\s'")\]&]*/g,
-  /https?:\/\/[a-z0-9-]+\.lhr\.life[^\s'")\]&]*/g,
-  /https?:\/\/[a-z0-9-]+\.trycloudflare\.com[^\s'")\]&]*/g,
-  /X-Amz-Security-Token=[^\s&"']*/g,
-  /X-Amz-Credential=[^\s&"']*/g,
-  /X-Amz-Signature=[^\s&"']*/g,
-  /X-Amz-Date=[^\s&"']*/g,
-  /X-Amz-Expires=[^\s&"']*/g,
-  /"distinct_id":"[^"]*"/g,
-  /"token":"[^"]*"/g,
-  /"\$device_id":"[^"]*"/g,
-  /"\$session_id":"[^"]*"/g,
-  /"\$anon_distinct_id":"[^"]*"/g,
-  /"\$host":"[^"]*"/g,
-  /"\$current_url":"[^"]*"/g,
-  /"\$referrer":"[^"]*"/g,
-  /"\$initial_referrer":"[^"]*"/g,
-  /\/_next\/data\/[A-Za-z0-9_-]+\//g,
-  /\/_next\/static\/[A-Za-z0-9_-]{8,}\//g,
-  /(?<=[-./])[a-f0-9]{12,}(?=\.js)/g,
-  /(?<=[-./])[a-f0-9]{12,}(?=\.css)/g,
-  // Quoted or path-segment IDs and hashes. Requiring a digit keeps long
-  // identifiers such as type names and class names.
-  /(?<=["'/])(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{20,}(?=["'/])/g,
-];
-
-const POSTHOG_LINE_PATTERNS = [
-  /us\.i\.posthog\.com/,
-  /\/decide\?/,
-  /\/e\?ip=1/,
-  /posthog-js/,
-  /\$autocapture/,
-  /\$pageview/,
-  /\$pageleave/,
-  /"event":"\$/,
-];
-
-const isPostHogLine = (content: string): boolean =>
-  POSTHOG_LINE_PATTERNS.some((p) => p.test(content));
-
-const filterLine = (line: string): string => {
-  let result = line;
-  for (const pattern of LOG_NOISE_PATTERNS) {
-    result = result.replace(
-      new RegExp(pattern.source, pattern.flags || "g"),
-      "<NOISE>",
-    );
-  }
-  result = result.replace(/\brequest\s+\d+\b/gi, "request <N>");
-  return result;
-};
-
-const filterLogLines = (raw: string): string => {
-  const lines = raw.split("\n");
-  const filtered: string[] = [];
-  for (const line of lines) {
-    if (isPostHogLine(line)) {
-      continue;
-    }
-    filtered.push(filterLine(line));
-  }
-  return filtered.join("\n");
-};
-
 // ---------------------------------------------------------------------------
 // PR diff from project repo
 // ---------------------------------------------------------------------------
@@ -1625,7 +1586,7 @@ const summarizeSession = (data: SessionDataJson, sessionId: string): string => {
     parts.push(`WebSocket Connections: ${connections.length}`);
     for (const conn of connections) {
       parts.push(
-        `  ${conn.url ?? "unknown"} (${conn.events?.length ?? 0} events)`,
+        `  ${conn.url != null ? redactUrlSecrets(conn.url) : "unknown"} (${conn.events?.length ?? 0} events)`,
       );
     }
     parts.push("");
@@ -1675,6 +1636,7 @@ const defaultWriteContextJson = (
   screenshotMap: Record<string, ScreenshotMapEntry>,
   replayComparison: ReplayComparisonEntry[],
   domDiffMap: DomDiffMap,
+  { headVsBase, screenshotImages }: ContextJsonExtras,
 ): void => {
   const headIds = new Set(debugContext.replayDiffs.map((d) => d.headReplayId));
   const baseIds = new Set(debugContext.replayDiffs.map((d) => d.baseReplayId));
@@ -1722,13 +1684,17 @@ const defaultWriteContextJson = (
     replays: { head: headReplays, base: baseReplays, other: otherReplays },
     sessions: debugContext.sessionIds,
     screenshotMap,
+    screenshotImages,
     replayComparison,
+    headVsBase,
     domDiffMap,
     paths: {
       ...pickExistingPaths(join(workspaceDir, DEBUG_DATA_DIRECTORY), {
         replays: "replays/",
         sessions: "sessions/",
         sessionRequests: "session-requests/",
+        headVsBase: "head-vs-base/",
+        screenshotMap: SCREENSHOT_MAP_FILE,
         diffs: "diffs/",
         assetsDiffs: "assets-diffs/",
         errorsDiff: "errors-diff/",
@@ -1736,6 +1702,7 @@ const defaultWriteContextJson = (
         domDiffs: "dom-diffs/",
         domDiffsSummary: "dom-diffs/*.summary.txt",
         prDiff: "pr-diff.txt",
+        prDiffOmitted: "pr-diff.omitted.txt",
         prDescription: "pr-description.txt",
         formattedAssets: "formatted-assets/",
         testRun: "test-run/",

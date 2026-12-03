@@ -48,6 +48,7 @@ export const parseUserLine = (line: JsonRecord): UserEntry | null => {
     uuid: asNonEmptyString(line["uuid"]),
     timestamp: asNonEmptyString(line["timestamp"]),
     isMeta: line["isMeta"] === true,
+    sourceToolUseId: asNonEmptyString(line["sourceToolUseID"]),
     isCompactSummary: line["isCompactSummary"] === true,
     originKind: injectedOriginKind(asRecord(line["origin"])?.["kind"]),
     blocks,

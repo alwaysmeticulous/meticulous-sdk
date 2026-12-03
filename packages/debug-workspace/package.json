@@ -1,6 +1,6 @@
 {
   "name": "@alwaysmeticulous/debug-workspace",
-  "version": "3.15.0",
+  "version": "3.16.0",
   "description": "Shared debug workspace pipeline for investigating Meticulous diffs and replays",
   "license": "ISC",
   "main": "dist/index.js",
@@ -25,6 +25,8 @@
     "@alwaysmeticulous/common": "workspace:*",
     "@alwaysmeticulous/downloading-helpers": "workspace:*",
     "chalk": "^4.1.2",
+    "diff": "^8.0.4",
+    "graphql": "^16.12.0",
     "p-limit": "^3.1.0",
     "prettier": "^3.5.3"
   },

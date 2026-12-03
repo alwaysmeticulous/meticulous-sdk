@@ -16,7 +16,12 @@ describe("parseCursorJsonlTranscript", () => {
       overview: "Probing tools",
       malformedLineCount: 0,
       entries: [
-        { kind: "user", text: "ls", timestamp: "2026-08-24T20:01:00.000Z" },
+        {
+          kind: "user",
+          text: "ls",
+          timestamp: "2026-08-24T20:01:00.000Z",
+          attachedSkills: [],
+        },
         {
           kind: "assistant",
           text: "Listing.",
@@ -34,6 +39,43 @@ describe("parseCursorJsonlTranscript", () => {
     });
   });
 
+  it("records a /skill the user invoked by name and path, without its body", () => {
+    const body = "# Babysit PR\nYour job is to get this PR merge-ready.";
+    const prompt = [
+      "<manually_attached_skills>",
+      "The user has manually attached the following skills to their message.",
+      "Only read the files if needed, the full skill content is inlined here.",
+      "",
+      "Skill Name: babysit",
+      "Path: /Users/ada/.cursor/skills-cursor/babysit/SKILL.md",
+      "SKILL.md content:",
+      body,
+      "</manually_attached_skills>",
+      "<user_query>",
+      "/babysit",
+      "</user_query>",
+    ].join("\n");
+    const { entries } = parseCursorJsonlTranscript(
+      JSON.stringify({
+        role: "user",
+        message: { content: [{ type: "text", text: prompt }] },
+      }),
+    );
+    expect(entries).toEqual([
+      {
+        kind: "user",
+        text: "/babysit",
+        timestamp: null,
+        attachedSkills: [
+          {
+            name: "babysit",
+            skill_file: "/Users/ada/.cursor/skills-cursor/babysit/SKILL.md",
+          },
+        ],
+      },
+    ]);
+  });
+
   it("skips and counts lines it can't read", () => {
     const parsed = parseCursorJsonlTranscript(
       [
@@ -48,7 +90,7 @@ describe("parseCursorJsonlTranscript", () => {
     );
     expect(parsed.malformedLineCount).toBe(4);
     expect(parsed.entries).toEqual([
-      { kind: "user", text: "hi", timestamp: null },
+      { kind: "user", text: "hi", timestamp: null, attachedSkills: [] },
       {
         kind: "assistant",
         text: "",
@@ -81,7 +123,7 @@ describe("parseCursorTextTranscript", () => {
       ].join("\n"),
     );
     expect(parsed.entries).toEqual([
-      { kind: "user", text: "hello", timestamp: null },
+      { kind: "user", text: "hello", timestamp: null, attachedSkills: [] },
       {
         kind: "assistant",
         text: "visible",

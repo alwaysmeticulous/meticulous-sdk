@@ -6,7 +6,7 @@ This package is published publicly and used by the agent traces uploader binary 
 
 If `src/from-files/` changes which formats or layouts it reads, check the "Uploading existing traces" section of `packages/webapp-frontend/src/components/docs/content/unlisted/agent-traces.ts` and this package's README.
 
-If the converters, tool output exclusion (`src/tool-output-exclusion/`), redaction (`src/redact/`), identity (`src/identity/`) or `prepareSessionUpload` change, check `packages/agent-traces-uploader/__docs__/README.md`. If Cursor's parsing or merging (`src/cursor/`) changes, check `packages/agent-traces-uploader/src/cursor/__docs__/README.md`.
+If the converters, tool output exclusion (`src/tool-output-exclusion/`), redaction (`src/redact/`), identity (`src/identity/`) or `prepareSessionUpload` change, check `packages/agent-traces-uploader/__docs__/README.md`. If Cursor's parsing or merging (`src/cursor/`) changes, check `packages/agent-traces-uploader/src/cursor/__docs__/README.md`. If Antigravity's parsing or conversion (`src/antigravity/`) changes, check `packages/agent-traces-uploader/src/antigravity/__docs__/README.md`.
 
 ## Agent trace analysis reads this ATIF
 

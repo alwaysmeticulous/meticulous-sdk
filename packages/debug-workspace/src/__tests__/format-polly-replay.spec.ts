@@ -31,7 +31,7 @@ describe("formatPollyReplayDetail", () => {
         transformationsApplied: ["id"],
       }),
     ).toBe(
-      "POST https://replay.example/graphql op=GetUser -> 200 (success) rec=#3@17:04:30.123 match=exact",
+      "POST https://replay.example/graphql op=GetUser -> 200 (success) rec=#?@17:04:30.123 match=exact",
     );
   });
 
@@ -73,7 +73,7 @@ describe("formatPollyReplayDetail", () => {
         ],
       }),
     ).toBe(
-      "POST https://replay.example/api/deployments?page=1 -> 200 (success) rec=#3@17:04:30.123 SERVED-OTHER-URL=/api/tickets?status=open match=loose:fuzzed-url-right-0 BODY-IGNORED repair=db-patch-direct",
+      'POST https://replay.example/api/deployments?page=1 -> 200 (success) rec=#?@17:04:30.123 SERVED-OTHER-URL=/api/tickets?status=open match=loose:fuzzed-url-right-0 BODY-IGNORED differs=path:"/api/deployments"→"/api/tickets",query.page:"1"→(absent),query.status:(absent)→"open" repair=db-patch-direct',
     );
   });
 
@@ -86,7 +86,7 @@ describe("formatPollyReplayDetail", () => {
         matchIndex: { kind: "matched", parts: [] },
       }),
     ).toBe(
-      "POST https://replay.example/api/me -> 200 (success) rec=#3@17:04:30.123 match=index:matched",
+      "POST https://replay.example/api/me -> 200 (success) rec=#?@17:04:30.123 match=index:matched",
     );
     expect(
       formatPollyReplayDetail({
@@ -96,7 +96,7 @@ describe("formatPollyReplayDetail", () => {
         matchIndex: { kind: "no-match", reason: "no-candidates", parts: [] },
       }),
     ).toBe(
-      "POST https://replay.example/api/new -> (failure) match=index:no-match(no-candidates)",
+      "POST https://replay.example/api/new -> (failure) match=index:no-match(no-candidates) NO-RECORDING",
     );
   });
 });

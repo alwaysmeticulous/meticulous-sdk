@@ -10,22 +10,60 @@ const DEFAULT_PORTS: Partial<Record<string, number>> = {
   "https:": 443,
 };
 
+/** Undici's own `headersTimeout` and `bodyTimeout`. */
+const UNDICI_DEFAULT_TIMEOUT_MS = 300_000;
+
 let directDispatcher: Dispatcher | undefined;
-let proxyDispatchers: Map<string, Dispatcher> | undefined;
+const proxyDispatchers = new Map<string, Dispatcher>();
+
+export interface MeticulousFetchOptions {
+  /**
+   * Extends undici's 5-minute headers and body timeouts; never shortens them.
+   * For a shorter deadline, abort via `init.signal`.
+   */
+  timeoutMs?: number;
+}
 
 /**
  * A caller-supplied `init.dispatcher` replaces the proxy-aware default, so
- * that caller owns proxying for its requests.
+ * that caller owns proxying and timeouts for its requests.
  */
 export const meticulousFetch = (
   input: Parameters<typeof undiciFetch>[0],
   init?: Parameters<typeof undiciFetch>[1],
+  { timeoutMs }: MeticulousFetchOptions = {},
 ) => {
   return undiciFetch(input, {
     ...init,
-    dispatcher: init?.dispatcher ?? getDispatcherForInput(input),
+    dispatcher:
+      init?.dispatcher ??
+      withTimeout(getDispatcherForInput(input), normalizeTimeoutMs(timeoutMs)),
   });
 };
+
+function normalizeTimeoutMs(timeoutMs: number | undefined): number {
+  if (timeoutMs === undefined || !Number.isFinite(timeoutMs)) {
+    return UNDICI_DEFAULT_TIMEOUT_MS;
+  }
+  return Math.max(Math.ceil(timeoutMs), UNDICI_DEFAULT_TIMEOUT_MS);
+}
+
+/**
+ * Sets the timeouts per request rather than per dispatcher, so requests with
+ * different timeouts share the one connection pool.
+ */
+function withTimeout(dispatcher: Dispatcher, timeoutMs: number): Dispatcher {
+  if (timeoutMs === UNDICI_DEFAULT_TIMEOUT_MS) {
+    return dispatcher;
+  }
+  return dispatcher.compose(
+    (dispatch) => (options, handler) =>
+      dispatch(
+        { ...options, headersTimeout: timeoutMs, bodyTimeout: timeoutMs },
+        handler,
+      ),
+  );
+}
 
 function getDispatcherForInput(
   input: Parameters<typeof undiciFetch>[0],
@@ -40,11 +78,8 @@ function getDispatcherForInput(
     return getDirectDispatcher();
   }
 
-  if (url.protocol === "https:") {
-    return httpsProxy ? getProxyDispatcher(httpsProxy) : getDirectDispatcher();
-  }
-
-  return httpProxy ? getProxyDispatcher(httpProxy) : getDirectDispatcher();
+  const proxy = url.protocol === "https:" ? httpsProxy : httpProxy;
+  return proxy ? getProxyDispatcher(proxy) : getDirectDispatcher();
 }
 
 function getUrlFromInput(
@@ -144,8 +179,6 @@ function parseNoProxyEntries(
 }
 
 function getProxyDispatcher(uri: string): Dispatcher {
-  proxyDispatchers ??= new Map<string, Dispatcher>();
-
   const existingDispatcher = proxyDispatchers.get(uri);
   if (existingDispatcher) {
     return existingDispatcher;

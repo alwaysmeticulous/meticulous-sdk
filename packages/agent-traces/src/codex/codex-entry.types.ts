@@ -22,6 +22,8 @@ export type CodexEntryBody =
   | { kind: "turn-boundary" }
   | { kind: "user"; text: string; originKind: string | null }
   | { kind: "compaction"; summary: string }
+  /** A skill Codex loaded because the user mentioned it; its body is dropped. */
+  | { kind: "skill"; name: string; skillFile: string | null }
   | {
       kind: "assistant";
       messageId: string | null;

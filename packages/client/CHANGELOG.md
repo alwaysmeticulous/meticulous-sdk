@@ -1,5 +1,24 @@
 # @alwaysmeticulous/client
 
+## 3.16.0
+
+### Patch Changes
+
+- [#20096](https://github.com/alwaysmeticulous/meticulous/pull/20096) [`3a948ee`](https://github.com/alwaysmeticulous/meticulous/commit/3a948eee2284b2a3c458a47e38480791abce218e) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Honour a request `timeout` longer than 5 minutes. Undici's default headers and body timeouts used to fail such requests after 5 minutes with `fetch failed`, and the client then retried them.
+
+- [#19899](https://github.com/alwaysmeticulous/meticulous/pull/19899) [`5e66920`](https://github.com/alwaysmeticulous/meticulous/commit/5e66920a34c2ba6999b24b02182048b727143fac) Thanks [@sesajad](https://github.com/sesajad)! - Allow deployment source-map ingestion to request one packed source-map bundle upload.
+
+- [#19930](https://github.com/alwaysmeticulous/meticulous/pull/19930) [`6d14662`](https://github.com/alwaysmeticulous/meticulous/commit/6d146623f4fd070ed914b52f1f746a9abf63458e) Thanks [@linpengzhang](https://github.com/linpengzhang)! - Expose optional `traceUrl` on `AgenticChangeAnalysisPreplanResult` (returned in `GetAgenticChangeAnalysisResponse.preplan`).
+
+- [#19936](https://github.com/alwaysmeticulous/meticulous/pull/19936) [`4308a6c`](https://github.com/alwaysmeticulous/meticulous/commit/4308a6c0b4ccc85bbdd868272e7cd2649fb8b800) Thanks [@linpengzhang](https://github.com/linpengzhang)! - Add `AgenticRunPreplanDecision`, `AgenticRunPreplanTrace`, and `AgenticRunTraces.preplan` types for push-time pre-plan traces and direct-execution decisions.
+
+- [#19855](https://github.com/alwaysmeticulous/meticulous/pull/19855) [`fb8cdd8`](https://github.com/alwaysmeticulous/meticulous/commit/fb8cdd8e73458ef3e8425fe51834401d7244fb5a) Thanks [@phreppo](https://github.com/phreppo)! - `downloadProjectDeployment` takes an optional `allowRepackedChunks`, letting callers that serve chunked deployments receive a large single-archive upload as chunks.
+
+- Updated dependencies [[`83a6095`](https://github.com/alwaysmeticulous/meticulous/commit/83a60955f076ee766901a221c47a230f2a87aa5d), [`e82b7d7`](https://github.com/alwaysmeticulous/meticulous/commit/e82b7d77bce93c4beffac7d1282e9657136dea78), [`939d046`](https://github.com/alwaysmeticulous/meticulous/commit/939d046812b2185be59d669be6871d99c37d2b21), [`3a948ee`](https://github.com/alwaysmeticulous/meticulous/commit/3a948eee2284b2a3c458a47e38480791abce218e), [`ade2be9`](https://github.com/alwaysmeticulous/meticulous/commit/ade2be9591a4c9ef79e0a45c60c7f0a397ac649a), [`c560b8d`](https://github.com/alwaysmeticulous/meticulous/commit/c560b8d7813b9f6ece919203c2788d6b5cdb250f), [`fb8cdd8`](https://github.com/alwaysmeticulous/meticulous/commit/fb8cdd8e73458ef3e8425fe51834401d7244fb5a), [`d53d432`](https://github.com/alwaysmeticulous/meticulous/commit/d53d4323e041ce295f39ae155d22e3f203839e7e), [`7c892ee`](https://github.com/alwaysmeticulous/meticulous/commit/7c892ee19bb9a0eaea997afcf15a4230f7b93e48)]:
+  - @alwaysmeticulous/api@3.16.0
+  - @alwaysmeticulous/agent-traces@3.16.0
+  - @alwaysmeticulous/common@3.16.0
+
 ## 3.15.0
 
 ### Patch Changes

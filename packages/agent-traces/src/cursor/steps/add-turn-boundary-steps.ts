@@ -1,3 +1,4 @@
+import { ATIF_EXTRA_LOADED_SKILLS } from "../../atif/loaded-skills";
 import type { CursorPromptEvent } from "../events/cursor-hook-event.types";
 import type {
   CursorTurnEndedEntry,
@@ -26,6 +27,9 @@ export const addPromptStep = (
       ...(event?.composerMode ? { composer_mode: event.composerMode } : {}),
       ...(event && event.attachments.length > 0
         ? { attachments: event.attachments }
+        : {}),
+      ...(entry && entry.attachedSkills.length > 0
+        ? { [ATIF_EXTRA_LOADED_SKILLS]: entry.attachedSkills }
         : {}),
     },
   });

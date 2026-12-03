@@ -43,6 +43,7 @@ describe("uploadBuild", () => {
     vi.mocked(uploadAssetBytesFromDirectory).mockResolvedValue({
       uploadId: "assetUpload123",
       multipartUploadInfo: { awsUploadId: "aws123", eTags: ["etag1"] },
+      archiveType: "tar.d",
     });
     vi.mocked(agentUploadAssetBuild).mockResolvedValue({
       deploymentId: "assetDeployment123",

@@ -1,5 +1,34 @@
 # @alwaysmeticulous/debug-workspace
 
+## 3.16.0
+
+### Minor Changes
+
+- [#19906](https://github.com/alwaysmeticulous/meticulous/pull/19906) [`551de3a`](https://github.com/alwaysmeticulous/meticulous/commit/551de3a6e3e0e76aaf457600020c7ae13179ca01) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - `network-log/` marks GraphQL requests whose served response lacks fields the query selects (`missing-fields=Query.user.newField,...`), usually because a query the PR changed was served an older recording of the same operation. Only fields every response must contain are listed: fields under a directive (`@include`, `@skip`, `@defer`, ...) or under a type condition the object's `__typename` doesn't match are not, and persisted queries without query text, responses with `errors` and recordings of a different operation aren't checked. The workspace instructions explain that behaviour depending on those fields can't be verified from the replay.
+
+- [#19795](https://github.com/alwaysmeticulous/meticulous/pull/19795) [`0acdbc4`](https://github.com/alwaysmeticulous/meticulous/commit/0acdbc4663dce030ee8eff67c8d76210e44c8de2) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Debug workspaces now compare head and base for you and give more detail on requests and coverage:
+  - New `head-vs-base/<head>-vs-<base>/`: diffs of the two replays' filtered logs, network log and events index that ignore what differs between any two replays (hosts, IPs, bundle hashes, build IDs, timeline indices, virtual times), the replay settings that differ, the feature-flag overrides each replay got, and, when head and base replayed different copies of the session, a diff of their recorded requests.
+  - Recorded requests are numbered in the order they started (`#<n>` in `session-requests/`, `rec=#<n>` in `network-log/`). They used to be labelled with Polly's `_order`, which only counts repeats of an identical request, so most recordings were `#0` and a different recording served in head and base looked the same.
+  - The filtered logs also strip private replay host IPs, short bundle hashes and build IDs.
+  - `network-log/` says what differs between a request and the recording a loose match served (`differs=`), why the match index relaxed or declined a match (`why=`), for a request that got no recording (`NO-RECORDING`) which recordings of the same endpoint the session has, and marks a request that failed during recording and was failed the same way in replay as `RECORDED-FAILURE`.
+  - `session-requests/` shows 300 characters of each body, and writes the full, pretty-printed bodies of longer ones to `session-requests/<sessionId>/<n>.txt`.
+  - New `coverage-diff/<head>-vs-<base>.pr-diff.txt`: the PR diff with each changed line marked as run or not. Tests, stories, configs and type declarations that neither replay executed are no longer reported as "not executed".
+  - Generated and very large files are moved out of `pr-diff.txt` into `pr-diff.omitted.txt`.
+  - The targeted screenshot's head and base images are copied to `screenshot-images/`. A screenshot can be targeted by its file name or by the name the Meticulous API uses (e.g. `end-state`, `after-event-552`).
+  - `context.json` only maps the targeted (or differing) screenshots; every screenshot is in `screenshot-map.tsv`. It also has `headVsBase` and `screenshotImages`.
+  - The workspace instructions document the formats of `mapped-coverage.json` and the stylesheet content in screenshot metadata.
+  - WebSocket and EventSource URLs in session summaries and the events index have their query values and token-like path segments redacted.
+  - `writeContextJson` callbacks (of `generateDebugWorkspace` and `runDebugPipeline`) get a new last argument with the head-vs-base results and screenshot image paths.
+
+### Patch Changes
+
+- [#19794](https://github.com/alwaysmeticulous/meticulous/pull/19794) [`b1add66`](https://github.com/alwaysmeticulous/meticulous/commit/b1add66d08df6f61e7e1a6fcfc1eb15e25c14dca) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Debug workspace: `errors-diff/` and the events index now show where the `Error` passed to a `console.error` was thrown (source-mapped where possible), for replays that record it, and the workspace docs describe the error stacks a replay carries.
+
+- Updated dependencies [[`3a948ee`](https://github.com/alwaysmeticulous/meticulous/commit/3a948eee2284b2a3c458a47e38480791abce218e), [`5e66920`](https://github.com/alwaysmeticulous/meticulous/commit/5e66920a34c2ba6999b24b02182048b727143fac), [`6d14662`](https://github.com/alwaysmeticulous/meticulous/commit/6d146623f4fd070ed914b52f1f746a9abf63458e), [`4308a6c`](https://github.com/alwaysmeticulous/meticulous/commit/4308a6c0b4ccc85bbdd868272e7cd2649fb8b800), [`fb8cdd8`](https://github.com/alwaysmeticulous/meticulous/commit/fb8cdd8e73458ef3e8425fe51834401d7244fb5a), [`d53d432`](https://github.com/alwaysmeticulous/meticulous/commit/d53d4323e041ce295f39ae155d22e3f203839e7e), [`7c892ee`](https://github.com/alwaysmeticulous/meticulous/commit/7c892ee19bb9a0eaea997afcf15a4230f7b93e48)]:
+  - @alwaysmeticulous/common@3.16.0
+  - @alwaysmeticulous/client@3.16.0
+  - @alwaysmeticulous/downloading-helpers@3.16.0
+
 ## 3.15.0
 
 ### Minor Changes

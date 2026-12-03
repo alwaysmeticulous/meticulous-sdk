@@ -8,6 +8,8 @@ import type { ToolOutputFilter } from "./tool-output-filter";
 import { EXCLUDED_TOOL_OUTPUT, matchesAny } from "./tool-output-filter";
 
 const ORPHAN_CALL_ID_KEYS = ["orphan_tool_use_id", "orphan_tool_call_id"];
+/** A result that reads back another call's saved output is excluded with it. */
+const READS_OUTPUT_OF_CALL_ID_KEY = "reads_output_of_tool_call_id";
 const DROPPED_RESULT_EXTRA_KEYS = new Set([
   "truncated",
   "original_length_chars",
@@ -77,6 +79,9 @@ const stripResult = (
     !filter.isExcluded({
       callId,
       names: [asNonEmptyString(extra["tool_name"])],
+    }) &&
+    !filter.isExcluded({
+      callId: asNonEmptyString(extra[READS_OUTPUT_OF_CALL_ID_KEY]),
     })
   ) {
     return result;

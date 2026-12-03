@@ -9,6 +9,7 @@ import {
 } from "./agent-step-accumulator";
 import { getElapsedMs } from "../atif/elapsed-ms";
 import { truncateObservationContent } from "../atif/truncate-observation-content";
+import { recordLoadedSkill } from "./record-loaded-skill";
 import type {
   AssistantEntry,
   TranscriptEntry,
@@ -84,7 +85,11 @@ const addUser = (context: BuildContext, entry: UserEntry) => {
     }
   }
   // Meta lines are Claude Code's own injected context, not user prompts.
-  if (entry.isMeta || texts.length === 0) {
+  if (entry.isMeta) {
+    recordLoadedSkill(entry, texts, context.steps, context.stepsByToolCallId);
+    return;
+  }
+  if (texts.length === 0) {
     return;
   }
   context.steps.push({

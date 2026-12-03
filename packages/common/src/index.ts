@@ -54,5 +54,13 @@ export {
   type RetryOptions,
 } from "./http-retry.utils";
 export { getErrorCode } from "./error-code.utils";
-export { meticulousFetch } from "./fetch.utils";
+export { meticulousFetch, type MeticulousFetchOptions } from "./fetch.utils";
 export { getVirtualTimeOrder } from "./virtual-time-order.utils";
+export {
+  createTarArchiveDecompression,
+  createZstdCompressStream,
+  isTarArchiveType,
+  isZstdSupported,
+} from "./archive-compression.utils";
+export type { TarArchiveDecompression } from "./archive-compression.utils";
+export { ZstdFirstFrameFilter } from "./zstd-frame-check";

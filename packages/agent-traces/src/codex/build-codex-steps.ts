@@ -1,3 +1,4 @@
+import { addLoadedSkill } from "../atif/loaded-skills";
 import { ATIF_EXTRA_DURATION_MS } from "../atif/tool-result-duration";
 import type { AtifStep } from "../types/atif.types";
 import { assertNever } from "../utils/assert-never";
@@ -72,6 +73,9 @@ const addEntry = (context: BuildContext, entry: CodexEntry): void => {
       closeStep(context);
       context.steps.push(toUserStep(entry));
       break;
+    case "skill":
+      recordUserSkill(context, entry);
+      break;
     case "assistant":
     case "reasoning":
     case "tool-call": {
@@ -122,6 +126,17 @@ const closeStep = (context: BuildContext): void => {
   if (context.open) {
     finalizeStep(context.open);
     context.open = null;
+  }
+};
+
+/** Codex injects the skill right after the prompt that mentioned it. */
+const recordUserSkill = (
+  context: BuildContext,
+  entry: Extract<CodexEntry, { kind: "skill" }>,
+): void => {
+  const userStep = context.steps.at(-1);
+  if (userStep?.source === "user") {
+    addLoadedSkill(userStep, { name: entry.name, skill_file: entry.skillFile });
   }
 };
 

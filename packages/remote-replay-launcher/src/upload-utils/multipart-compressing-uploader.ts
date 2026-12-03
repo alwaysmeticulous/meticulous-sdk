@@ -1,4 +1,4 @@
-import type { DeploymentArchiveType } from "@alwaysmeticulous/api";
+import type { TarDeploymentArchiveType } from "@alwaysmeticulous/api";
 import type {
   createClient,
   ProjectIdentifier,
@@ -10,9 +10,8 @@ import { create as tarCreate } from "tar";
 import { getCompressionConcurrency } from "./compression-concurrency";
 import { MultipartBufferManager } from "./multipart-buffer-manager";
 import { ParallelDeflater } from "./parallel-deflater";
+import { ZstdCompressor } from "./zstd-compressor";
 import { MAX_UPLOAD_PARTS, getPartSize } from "./part-size-schedule";
-
-export const UPLOAD_ARCHIVE_FILE_FORMAT: DeploymentArchiveType = "tar.d";
 
 /**
  * Parts uploaded at once. Each part is its own PUT, so this is the analogue of
@@ -27,6 +26,14 @@ const MAX_CONCURRENT_UPLOADS_ENV_VAR = "METICULOUS_UPLOAD_CONCURRENCY";
  */
 const COMPRESSION_LEVEL = 3;
 
+/**
+ * On real builds zstd level 3 compresses about 4x faster per thread than
+ * deflate level 3 and is 6–53% smaller.
+ */
+const ZSTD_COMPRESSION_LEVEL = 3;
+
+type ArchiveCompressor = Pick<ParallelDeflater, "write" | "end" | "destroy">;
+
 export interface MultipartCompressingUploaderArgs extends ProjectIdentifier {
   /**
    * Exactly one of `folderPath` (tarred from disk) or `tarStream` (an
@@ -34,6 +41,8 @@ export interface MultipartCompressingUploaderArgs extends ProjectIdentifier {
    */
   folderPath?: string | undefined;
   tarStream?: NodeJS.ReadableStream | undefined;
+  /** `tar.zst` must only be used once the backend has accepted it for this upload. */
+  archiveType: TarDeploymentArchiveType;
   uploadPartUrls: string[];
   uploadChunkSize: number;
   awsUploadId: string;
@@ -65,20 +74,24 @@ export class MultipartCompressingUploader {
   }
 
   async execute(): Promise<MultiPartUploadInfo> {
-    const deflater = new ParallelDeflater({
-      level: COMPRESSION_LEVEL,
-      concurrency: getCompressionConcurrency(),
-      onOutput: async (compressed) => {
-        this.bufferManager.addChunk(compressed);
-        if (
-          this.bufferManager.getBufferSize() >=
-          this.bufferManager.getNextPartSize()
-        ) {
-          await this.bufferManager.flush(false);
-        }
-        await this.bufferManager.waitForCapacity();
-      },
-    });
+    const onOutput = async (compressed: Buffer): Promise<void> => {
+      this.bufferManager.addChunk(compressed);
+      if (
+        this.bufferManager.getBufferSize() >=
+        this.bufferManager.getNextPartSize()
+      ) {
+        await this.bufferManager.flush(false);
+      }
+      await this.bufferManager.waitForCapacity();
+    };
+    const deflater: ArchiveCompressor =
+      this.args.archiveType === "tar.zst"
+        ? new ZstdCompressor({ level: ZSTD_COMPRESSION_LEVEL, onOutput })
+        : new ParallelDeflater({
+            level: COMPRESSION_LEVEL,
+            concurrency: getCompressionConcurrency(),
+            onOutput,
+          });
 
     try {
       await this.streamTar(deflater);
@@ -93,7 +106,7 @@ export class MultipartCompressingUploader {
     return { awsUploadId: this.args.awsUploadId, eTags };
   }
 
-  private streamTar(deflater: ParallelDeflater): Promise<void> {
+  private streamTar(deflater: ArchiveCompressor): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       const { folderPath, tarStream: providedTarStream } = this.args;
       const tarStream: NodeJS.ReadableStream | undefined = providedTarStream
@@ -204,7 +217,7 @@ export class MultipartCompressingUploader {
       awsUploadId: this.args.awsUploadId,
       partNumber,
       size: buffer.length,
-      archiveType: UPLOAD_ARCHIVE_FILE_FORMAT,
+      archiveType: this.args.archiveType,
       ...(this.args.projectId ? { projectId: this.args.projectId } : {}),
     });
 

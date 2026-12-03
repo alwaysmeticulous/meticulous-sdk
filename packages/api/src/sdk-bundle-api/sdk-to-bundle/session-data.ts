@@ -2,6 +2,7 @@ import type { ReplayableEvent } from "../bidirectional/replayable-event";
 import type { EventSourceConnectionData } from "./event-source-data";
 import type { FailedNetworkRequest } from "./failed-network-request";
 import type { HarLog, HarResponse } from "./har-log";
+import type { RecordingTimerLag } from "./recording-timer-lag";
 import type { StreamingFetchResponseData } from "./streaming-fetch-data";
 import type { StreamingXhrResponseData } from "./streaming-xhr-data";
 import type { WebSocketConnectionData } from "./websocket-data";
@@ -71,6 +72,12 @@ export interface SessionData {
    * Only present on recordings since ~Nov 2026.
    */
   failedNetworkRequests?: FailedNetworkRequest[];
+
+  /**
+   * How late timers ran on the recording page, one entry per recorder upload.
+   * Only present on recordings that asked for it (Agent swarm, since ~Dec 2026).
+   */
+  timerLag?: RecordingTimerLag[];
 
   cookies: Cookie[];
   urlHistory: UrlHistoryEvent[];

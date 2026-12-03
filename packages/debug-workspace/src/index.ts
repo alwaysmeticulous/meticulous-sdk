@@ -22,10 +22,15 @@ export {
   generateDebugWorkspace,
   type GenerateDebugWorkspaceOptions,
   type GenerateDebugWorkspaceResult,
+  type ContextJsonExtras,
   type FileMetadataEntry,
 } from "./generate-debug-workspace";
 export type { ScreenshotMapEntry } from "./build-screenshot-map";
 export type { ReplayComparisonEntry } from "./build-replay-comparison";
+export type {
+  HeadVsBaseMap,
+  HeadVsBaseSummary,
+} from "./generate-head-vs-base.types";
 export {
   fetchDomDiffs,
   type DomDiffMap,

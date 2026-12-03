@@ -54,8 +54,8 @@ Each replay directory (`debug-data/replays/<role>/<replayId>/`) contains:
   are always redacted, even in this "raw" file; other noise (tunnel URLs, S3 tokens, PostHog
   payloads) is left as-is here and only stripped in the filtered copy below.
 - `logs.deterministic.filtered.txt` -- **Start here for single-replay investigation.**
-  Noise-stripped version of the deterministic logs: tunnel URLs, S3 tokens, PostHog payloads,
-  build hashes, and other non-deterministic patterns are replaced with placeholders. Prefer this
+  Noise-stripped version of the deterministic logs: tunnel URLs, replay host IPs, S3 tokens,
+  PostHog payloads, build IDs, bundle hashes and other non-deterministic patterns are replaced with `<NOISE>`. Prefer this
   over the raw version unless you need unmodified output.
 - `logs.concise.txt` -- Full logs with both virtual and real timestamps, and trace IDs.
   Credential-looking values are redacted the same way as in `logs.deterministic.txt`.
@@ -66,29 +66,40 @@ Each replay directory (`debug-data/replays/<role>/<replayId>/`) contains:
   virtual time order for newer replays, the order they were reported (a network request when it
   completed) for older ones. Stored indices (e.g. a divergence's) are positions in this file.
   Greppable with standard tools: `grep '"screenshot"' timeline.ndjson` to find screenshots,
-  `grep '"pollyReplay"' timeline.ndjson` for network stubs. Uncaught errors (`"kind":"error"`)
-  carry a source-mapped stack in `data.mappedStack`, except unhandled promise rejections,
-  which only have the raw, bundled-code stack in `data.nativeStack`.
+  `grep '"pollyReplay"' timeline.ndjson` for network stubs. Uncaught errors, unhandled
+  promise rejections (`"kind":"error"`) and `console.error` messages that were passed an
+  `Error` carry where it was thrown: source-mapped in `data.mappedStack` when the frames could
+  be mapped, else only the raw, bundled-code stack in `data.nativeStack`. Older replays have no
+  stack for `console.error` messages and only `nativeStack` for rejections. A console message's
+  `stackTraceId` (the `[trace-id: n]` in the logs) is an `id` in `stack-traces.ndjson`: the
+  unmapped stack of the `console.error` call itself, usually React's or the app's error logging,
+  so it rarely helps.
 - `metadata.json` -- Replay configuration, parameters, and environment info.
 - `launchBrowserAndReplayParams.json` -- The exact parameters used to launch the replay.
 - `cookies.json` -- Cookies captured at session record time. Rarely needed; useful only when
   authentication or cookie-driven behavior is part of the investigation.
-- `mapped-coverage.json` -- JS code coverage for the whole replay, mapped back to source files.
-  Cross-reference with `pr-diff.txt` to check whether changed code actually executed during the replay.
-- `mapped-per-screenshot-js-coverage/<screenshotId>.json` -- Same coverage broken down per
-screenshot. Use this to localize which code ran around a specific diff.
+- `mapped-coverage.json` -- JS code coverage for the whole replay, mapped back to source files: a
+  JSON array of `[sourcePath, [[startLine, endLine], ...]]`, the inclusive line ranges that ran
+  (e.g. `jq -r '.[] | select(.[0] | test("Button")) | "\(.[0]) \(.[1])"' mapped-coverage.json`).
+  Paths are the bundle's source paths, which can differ from repo paths; `coverage-diff/` has the
+  repo-mapped comparison. Use this file for code the PR didn't change.
+- `mapped-per-screenshot-js-coverage/<screenshotId>.json` -- Same format, for the code that ran
+up to each screenshot. Use this to localize which code ran around a specific diff.
 <!-- if-snapshot-assets -->
 - `snapshotted-assets/` -- Static assets (JS/CSS) that were captured and used during replay.
 <!-- end-if-snapshot-assets -->
 - `screenshots/<name>.metadata.json` -- Per-screenshot metadata, including the captured `before.dom`
-  (full HTML at screenshot time).
+  (full HTML at screenshot time) and `before.relevantStylesheetContent`, the CSS rules that applied
+  to that DOM: the evidence for a style-only difference (e.g. `jq -r '.before.relevantStylesheetContent'`,
+  then grep it for a class name). Large: extract the field rather than reading the file.
 - `screenshots/<name>.html` -- The `before.dom` extracted to a standalone HTML file. Prefer reading
   this over grepping the metadata JSON. The one-line `<!-- screenshot=... url=... vt=... -->`
   header at the top is for humans only and is not used when computing DOM diffs.
+  Screenshot images aren't kept here; see `debug-data/screenshot-images/` for the targeted one.
 - A screenshot whose metadata has `carriedForwardFrom` (also in its `.html` header and its
-  `screenshotMap` entry) was never taken by that replay: Meticulous filled the missing slot with a
-  copy of the named earlier capture from the same replay. Its image, DOM and `date` show that
-  earlier state, not the page at this point in the replay.
+  `screenshot-map.tsv` line) was never taken by that replay: Meticulous filled the missing slot
+  with a copy of the named earlier capture from the same replay. Its image, DOM and `date` show
+  that earlier state, not the page at this point in the replay.
 
 Per-replay generated summaries:
 
@@ -98,8 +109,9 @@ Per-replay generated summaries:
   their `timeline.ndjson` is not in virtual time order. Head and base line up regardless. Fully greppable:
   `grep 'kind=screenshot' events-index/head-abc.txt` to find screenshots,
   `grep 'kind=pollyReplay' events-index/head-abc.txt` for network stubs,
-  `grep 'api/v9/users' events-index/head-abc.txt` for specific API calls. Error lines end
-  with the error's top stack frame (marked `[unmapped]` when it points into bundled code).
+  `grep 'api/v9/users' events-index/head-abc.txt` for specific API calls. Error and
+  `console.error` lines end with the top frame of where the error was thrown (marked
+  `[unmapped]` when it points into bundled code).
   Replayed user events (`kind=jsReplay`) show the event type, the key for keyboard events
   (`key=Ctrl+X`), the result (`success`, `warning` for a low-confidence match, `failed`), how
   confidently the target was matched (`conf=0.93`), why a failed event failed
@@ -108,7 +120,8 @@ Per-replay generated summaries:
 - `debug-data/network-log/<role>-<replayId>.txt` -- **Start here for network problems.** One
   line per request, in the order they started: `timeline.ndjson` index, method, URL, GraphQL
   operation (`op=`), status and result, and for stubbed requests the recording that was served
-  (`rec=#<order>@<recorded time>`) and how it was matched: `match=exact`,
+  (`rec=#<n>@<recorded time>`, `#<n>` being its number in `session-requests/`, or `#?` if it
+  isn't in the session's recordings) and how it was matched: `match=exact`,
   `match=normalized:<step>` (only the replay's host, timestamps or JSON key order differed: as
   good as exact), `match=loose:<step>` for the loosest matching step that was needed (e.g.
   `match=loose:drop-body`, `match=loose:fuzzed-url-right-0`), or `match=index:<decision>`.
@@ -116,7 +129,23 @@ Per-replay generated summaries:
   `BODY-IGNORED` / `QUERY-IGNORED` a match that ignored the request body / query string,
   `PARTIAL-BATCH` a batched request with operations left unmatched, and `repair=<source>` a
   response patched or generated by network patching. `match=loose:` and each of these markers
-  means the app may have received a response it didn't ask for.
+  means the app may have received a response it didn't ask for. For those, `differs=` lists
+  what differs between the request and the recording served, e.g.
+  `differs=query.page:"2"→"1",body.variables.id:"5"→"7"` (`(absent)` for a missing field),
+  and for the match index `why=` lists the parts it relaxed or couldn't match, e.g.
+  `why=query:relaxed(extra-param),op1:no-match(no-candidates)`. `index-declined=<decision>`
+  means the match index declined the request and the older matching ladder served it.
+  `RECORDED-FAILURE` marks a request that matched one which failed without a response while
+  recording (`rec=#<n>` is that recording), so replay failed it the same way.
+  `missing-fields=Query.user.newField,...` lists fields the request's GraphQL query selects that
+  are absent (not null) from the served response's `data`, usually because the PR added them
+  (see "Check network match quality").
+  `NO-RECORDING` marks a request no recording was found for, so the app got no response:
+  `recorded-same-endpoint=#4,#9` lists the session's recordings of the same method and path
+  (other query or body), and `recorded-same-endpoint=none` means the session never recorded
+  that endpoint, as for a request the PR added. Requests the replay let through to the
+  network end in `(passed-through)`, asset loads in `(asset)`, and responses set by a project's
+  custom response override in `(custom-override)`.
 - `debug-data/vt-progression/<role>-<replayId>.txt` -- One virtual time value per line, extracted
   from `logs.ndjson`. Compare head vs base with `diff`. Use this instead of parsing `logs.ndjson`
   for virtual time progression.
@@ -138,6 +167,17 @@ surrounding each screenshot in virtual time order (30 before, 10 after), each wi
 
 These files are only generated when comparing replays.
 
+- `debug-data/head-vs-base/<headReplayId>-vs-<baseReplayId>/` -- **Start here for what the two
+  replays did differently.** `summary.txt` says which of the files below differ, how much, and
+  where first. `logs.diff`, `network.diff` and `events.diff` diff the head and base
+  `logs.deterministic.filtered.txt`, `network-log/` and `events-index/` (base `-`, head `+`,
+  2 lines of context, unchanged lines shown as head's), ignoring what differs between any two
+  replays: hosts and IPs, bundle hashes, build IDs, and in `network.diff` and `events.diff` the
+  `[n]` index and `vt=`. A file is only written when they differ. `replay-settings.txt` lists
+  the replay settings that differ (Meticulous's own replay feature flags, screenshot and
+  execution options) and the feature-flag overrides Meticulous applied to each replay, e.g. for
+  a `_ff` session copy. When head and base replayed different copies of the session (e.g. one
+  patched), `session-requests.diff` compares their recorded requests. Use these instead of diffing the replays' files yourself.
 - `debug-data/diffs/<id>.json` -- Full diff data including replay metadata, test run config,
   and screenshot results. Can be very large (20K+ tokens). Only read this if you need the full context.
 - `debug-data/diffs/<id>.summary.json` -- **Start here.** Compact summary with just the screenshot
@@ -147,15 +187,30 @@ These files are only generated when comparing replays.
 - `debug-data/errors-diff/<headReplayId>-vs-<baseReplayId>.txt` -- Uncaught errors, unhandled
   promise rejections and `console.error` messages of both replays, grouped by message and
   marked `head-only`, `base-only` or `both`, with where each first occurs and the top stack
-  frames of uncaught errors (`console.error` messages have no stack). Uncaught errors never
-  appear in the replay logs, so this is the place to look for a crash.
+  frames of where each error was thrown, including an `Error` passed to `console.error` (such
+  as a render error React caught and logged). Uncaught errors never appear in the replay logs,
+  so this is the place to look for a crash.
 - `debug-data/coverage-diff/<headReplayId>-vs-<baseReplayId>.txt` -- JS coverage of head vs
-base: which of the PR's added and removed lines executed, source files that executed in only
-one replay, and line ranges that differ in files the PR didn't change. Covers the whole
-replay and, when a screenshot is targeted, that screenshot's own coverage. Paths are repo
-paths, as Meticulous maps coverage to the repo, so code that maps to no repo file (e.g.
-dependencies) isn't listed; the replays' own `mapped-coverage.json` files have it under the
-bundle's source paths. Only generated for a replay diff.
+  base. Covers the whole replay (`=== Whole replay`) and, when a screenshot is targeted, that
+  screenshot's own coverage (`=== Screenshot <name>`), each in three sections:
+  - `== Lines the PR changed that executed`: per PR file, `head:` how many of its added lines
+    ran in head (head's line numbers) and `base:` how many of its removed lines ran in base
+    (base's line numbers). `file not executed` means no line of the file ran. PR files that
+    neither replay executed and that never run in the browser (tests, stories, configs, type
+    declarations, styles, non-JS files) are left out and only counted.
+  - `== Files executed in only one replay`: `head-only <path>` / `base-only <path>`.
+  - `== Files executed in both with different lines`: line ranges that ran in only one replay,
+    for files the PR didn't change.
+
+  Paths are repo paths, as Meticulous maps coverage to the repo, so code that maps to no repo
+  file (e.g. dependencies) isn't listed; the replays' own `mapped-coverage.json` files have it
+  under the bundle's source paths. Only generated for a replay diff.
+
+- `debug-data/coverage-diff/<headReplayId>-vs-<baseReplayId>.pr-diff.txt` -- **Read this to see
+which changed lines ran.** `pr-diff.txt`'s browser files (so not the generated or very large
+files moved to `pr-diff.omitted.txt`), each line prefixed with `ran` (the
+added line ran in head, or the removed line ran in base), `no` (it didn't), `?` (unknown: a
+file the PR deleted or moved) or blank (an unchanged line). Whole-replay coverage only.
 <!-- if-snapshot-assets -->
 - `debug-data/assets-diffs/<id>.txt` -- Comparison of snapshotted asset file lists between head
 and base (added/removed/changed by content hash). Not generated if assets are identical.
@@ -193,29 +248,52 @@ to diffing the two `screenshots/<baseName>.html` files directly.
   context, and framework info. For a copy Meticulous derived from the user's recording (session
   ID suffixes `_p<timestamp>` patched, `_sl<n>` sliced, `_mut<hash>` mutated, `_ff<hash>` feature
   flags overridden, `_mob<hash>` mobile variant, `_aux<hash>` auxiliary-viewport copy), it starts
-  with what Meticulous changed.
+  with what Meticulous changed. The flag values a replay was forced to use are in
+  `head-vs-base/<pair>/replay-settings.txt`. WebSocket URLs have their query values and
+  token-like path segments redacted.
 - `debug-data/session-requests/<sessionId>.txt` -- **Start here for recorded requests and
-  responses.** One line per recorded request in recorded order: `#<order>` (the `rec=#<order>` in
-  `network-log/`), recorded time, method, full URL, GraphQL operation, status, response size,
-  `patched=<source>` for responses Meticulous patched or generated, and the start of the request
-  and response bodies. Ends with the requests recorded more than once with the same method, URL
-  and body, and their orders.
+  responses.** One line per recorded request, numbered in the order they started: `#<n>` (the
+  `rec=#<n>` in `network-log/`), recorded time, method, full URL, GraphQL operation, status, response size,
+  `patched=<source>` for responses Meticulous patched or generated, and the first 300 characters
+  of the request and response bodies. Ends with the requests recorded more than once with the
+  same method, URL and body, and their numbers.
+- `debug-data/session-requests/<sessionId>/<n>.txt` -- The full request and response bodies,
+  pretty-printed JSON where they parse, of each recorded request whose bodies are cut short in
+  the index (marked `full=<n>.txt` there). Read these rather than digging in `data.json`.
+- `debug-data/screenshot-images/<role>-<replayId>-<screenshot>.png` -- The targeted screenshot's
+  head and base images (listed in `context.json` `screenshotImages`). View them with the Read
+  tool when the DOM diff doesn't explain a layout, spacing or pixel-only difference.
+- `debug-data/screenshot-map.tsv` -- Every screenshot of every replay, one per line: role,
+  replay, file name, virtual start and end time, event number, and its `.html` file.
 - `debug-data/sessions/<sessionId>/data.json` -- Full session recording data including user events, network
   requests (HAR format), and application storage. Often one very long line, so `grep -o` with a
-  wide `.{0,N}` context can exhaust memory: use jq instead, e.g. a recording's full bodies with
-  `jq '.pollyHAR.pollyHAR[].log.entries[] | select(._order == 12) | {request, response}' sessions/<id>/data.json`.
+  wide `.{0,N}` context can exhaust memory: use jq instead. `pollyHAR.pollyHAR` is an object of
+  recordings, so its entries are `.pollyHAR.pollyHAR[].log.entries[]`. Their `_order` only counts
+  repeats of an identical request (most are 0), so select an entry by URL and `startedDateTime`,
+  or read its bodies from `session-requests/<sessionId>/<n>.txt` instead.
 - `debug-data/test-run/<testRunId>.json` -- Test run configuration, results, commit SHA, and status.
 <!-- if-pr-description -->
 - `debug-data/pr-description.txt` -- Pull request description/body.
   <!-- end-if-pr-description -->
   <!-- if-pr-diff -->
-- `debug-data/pr-diff.txt` -- Source code changes between the base and head commits.
+- `debug-data/pr-diff.txt` -- Source code changes between the base and head commits. Generated
+files (lockfiles, generated code, snapshots, build output) and files with over 3000 lines of
+diff are moved to `debug-data/pr-diff.omitted.txt` and listed at the top.
 <!-- end-if-pr-diff -->
 
 ## Key `context.json` fields
 
-- `screenshotMap` -- maps each screenshot identifier to its virtual timestamp and event number.
-  Use this to correlate e.g. `screenshot-after-event-00673` with a timeline position.
+- `screenshot` -- the screenshot the user asked about, if any.
+- `replayDiffs`, `replays`, `sessions` -- the replay diffs (with their head and base replay
+  IDs), the replay IDs by role, and the session IDs in this workspace.
+- `screenshotMap` -- the virtual timestamp and event number of the targeted screenshot in each
+  replay (or, with none targeted, of the screenshots that differ). Use this to correlate e.g.
+  `screenshot-after-event-00673` with a timeline position; every other screenshot is in
+  `screenshot-map.tsv`.
+- `screenshotImages` -- workspace paths of the targeted screenshot's head and base PNGs.
+- `headVsBase` -- per `<headReplayId>-vs-<baseReplayId>`: where its `head-vs-base/` directory
+  is, whether the logs, network log, events, replayed session copies (`sessionsDiffer`) and replay settings differ (`null`: not compared),
+  and the feature-flag overrides applied to each replay.
 - `replayComparison` -- side-by-side per-replay stats (the session replayed, timeline entries,
   network requests, replayed user events, virtual time, screenshots). Scan for head-vs-base
   drift. Different `sessionId`s mean head and base replayed different copies of the session
@@ -223,8 +301,11 @@ to diffing the two `screenshots/<baseName>.html` files directly.
 - `meticulousBuildsDiffer` -- head and base were replayed by different versions of Meticulous's
   replay code (`meticulousSha` vs `baseMeticulousSha`; a base replay is often reused from an
   earlier run). Then a change in how Meticulous replays, not the PR, can explain a diff.
+  `meticulousBuildUnclean` / `baseMeticulousBuildUnclean` mean that side's replay code was built
+  with uncommitted changes, so its SHA doesn't fully describe it.
 - `domDiffMap` -- keyed by `"<headReplayId>-vs-<baseReplayId>/<screenshotBaseName>"`. An
-  entry is present **only** for screenshots with a real DOM diff to open; each carries
+  entry is present **only** for screenshots with a real DOM diff to open, and with a screenshot
+  targeted only for that screenshot; each carries
   `diffPath` (3-line-context), `fullDiffPath` (full-file-context), `totalHunks`, `bytes`,
   and `url`. `fullDiffPath` alone can be `null` when the full-context fetch failed while
   the canonical succeeded — in that case `diffPath` is non-null and still usable.
@@ -247,7 +328,9 @@ replay), and drop into phase 4 only as needed.
    specific screenshot the user wants to investigate -- use `screenshotMap` to find its
    virtual timestamp and focus analysis on events leading up to it.
 2. **Scan `replayComparison`** for head-vs-base drift signals (the replayed session,
-   timeline entry, network request and user event counts, virtual time, screenshot count).
+   timeline entry, network request and user event counts, virtual time, screenshot count),
+   then read `debug-data/head-vs-base/<pair>/summary.txt` for what the two replays did
+   differently and where that starts.
 
 ### 2. Investigate a diff (head vs base)
 
@@ -258,7 +341,10 @@ replay), and drop into phase 4 only as needed.
 4. **DOM diffs** -- for each changed screenshot, open the matching `.diff` under
    `debug-data/dom-diffs/` (use `domDiffMap` to navigate). If 3 lines of context around a
    hunk isn't enough, open the sibling `.full.diff` file (same hunks with full-file context,
-   path on `domDiffMap[...].fullDiffPath`).
+   path on `domDiffMap[...].fullDiffPath`). If the DOM diff is empty or doesn't explain what
+   moved, look at the two images in `debug-data/screenshot-images/`.
+   4b. **Head vs base** -- read the `logs.diff`, `network.diff`, `events.diff` and
+   `replay-settings.txt` that `summary.txt` says differ, up to the screenshot.
 5. **Errors** -- read `debug-data/errors-diff/`. A `head-only` uncaught error before the
    screenshot usually explains a broken or missing UI.
 6. **Network** -- grep `debug-data/network-log/` for loose matches (`match=loose:`,
@@ -272,8 +358,9 @@ replay), and drop into phase 4 only as needed.
 8. **PR diff** -- read the parts of `debug-data/pr-diff.txt` that touch the code behind the
 changed UI (grep it by file and symbol names from the DOM diff).
 <!-- end-if-pr-diff -->
-9. **Coverage** -- read `debug-data/coverage-diff/` to check whether the changed code ran at
-   all, and which files ran in only one replay.
+9. **Coverage** -- read `debug-data/coverage-diff/<pair>.txt` to check whether the changed code
+   ran at all, and which files ran in only one replay, then `<pair>.pr-diff.txt` for which of
+   the changed lines ran.
 
 ### 3. Investigate a single replay
 
@@ -290,18 +377,33 @@ changed UI (grep it by file and symbol names from the DOM diff).
 A response recorded for a different request is a common root cause of diffs. When
 `network-log/` has loose matches or `repair=` entries before the first visual difference,
 check them first
-(`grep -E 'match=loose|SERVED-OTHER-URL|PARTIAL-BATCH|repair=' network-log/head-abc.txt`):
+(`grep -E 'match=loose|SERVED-OTHER-URL|PARTIAL-BATCH|missing-fields=|repair=' network-log/head-abc.txt`):
 
 - `SERVED-OTHER-URL=<path>`: the app asked for one endpoint and was served a response
   recorded for another, so its schema is likely wrong for the requesting code.
 - `match=loose:<step>`, `BODY-IGNORED`, `QUERY-IGNORED`: the request's URL, query or body didn't
-  match any recording exactly, so a similar one was served. Compare the request with the
-  recording (`#<order>` in `session-requests/`) when the difference matters, e.g. GraphQL
-  variables or a new field.
+  match any recording exactly, so a similar one was served. `differs=` says what differed;
+  compare the full request with the recording (`#<n>` in `session-requests/`) when it
+  matters, e.g. GraphQL variables or a new field.
 - `PARTIAL-BATCH`: some operations of a batched request had no recording.
+- `RECORDED-FAILURE`: the request failed during recording too, and replay reproduced that;
+  not a matching problem.
+- `missing-fields=<root>.<path>`: the request's GraphQL query selects fields that are absent
+  from the served response's `data` (paths use aliases where the query has them and leave out
+  list indices). Usually the PR added the fields and an older recording of the same operation
+  was served (recordings of another operation aren't checked). Those values were never
+  recorded, so behaviour that depends on them (including errors or blank UI from reading them)
+  can't be verified from this replay: say so, and don't guess what the real backend would
+  return. Only fields every response must contain are listed: fields under
+  `@include`/`@skip`/`@defer` (or any directive), under a type condition the object's
+  `__typename` doesn't equal, persisted queries without query text, and responses with `errors`
+  aren't checked, so its absence doesn't prove the response fits the query.
+- `NO-RECORDING`: the app got no response at all. With `recorded-same-endpoint=none` the
+  session never called that endpoint (typically a request the PR added); otherwise the
+  listed recordings show how the recorded calls differed from this one.
 - `repair=<source>`: the response was patched or generated by network patching rather than
   recorded.
-- Several recordings of the same request (different `rec=#<order>`) are served in recorded
+- Several recordings of the same request (different `rec=#<n>`) are served in recorded
   order, so a PR that adds or removes a call can shift which recording each later call gets.
 
 For details, the request's `timeline.ndjson` entry (its `[n]` index, so line `n + 1`) has the
@@ -309,8 +411,8 @@ actual request in `data.pollyRequest.request` (`.url`, `.method`, `.postData.tex
 recording served in `data.matchedRequest` (`.request.url`, `.request.postData.text`,
 `.response.status`, `.response.content.text`), e.g.
 `sed -n '232p' timeline.ndjson | jq '{sent: .data.pollyRequest.request.postData.text, served: .data.matchedRequest.request.postData.text}'`.
-Long response bodies are cut short there; `session-requests/` shows their start, and the
-session's `data.json` has them in full.
+Long response bodies are cut short there; `session-requests/` shows their start, and
+`session-requests/<sessionId>/<n>.txt` has them in full.
 
 When you identify such a mismatch, report it as the likely root cause: the diff stems from
 network matching, not from a real code regression.
@@ -336,9 +438,10 @@ for races between virtual and real time.
 
 **Important**: Do NOT use Python one-liners to parse `timeline.ndjson` or `logs.ndjson`. The
 derived files above (`events-index/`, `logs-index/`, `network-log/`, `vt-progression/`,
-`screenshot-timeline-context/`, `errors-diff/`, `coverage-diff/`) are pre-computed and
-greppable. Use `timeline.ndjson` (NDJSON format, one JSON object per line) if you need to grep
-the raw timeline data. To compare two replays' logs, `diff` their `logs.deterministic.filtered.txt`.
+`screenshot-timeline-context/`, `errors-diff/`, `coverage-diff/`, `head-vs-base/`) are
+pre-computed and greppable. Use `timeline.ndjson` (NDJSON format, one JSON object per line) if
+you need to grep the raw timeline data. To compare two replays, read `head-vs-base/` rather
+than diffing their files yourself.
 
 ## Rules
 
@@ -352,6 +455,10 @@ the raw timeline data. To compare two replays' logs, `diff` their `logs.determin
   since real-time timestamps are stripped.
 - Session data files can be very large. Use grep/search to find relevant portions rather than
   reading entire files.
+- Keep searches narrow: don't grep the whole of `debug-data/` recursively, since `sessions/*/data.json`,
+  `timeline.ndjson` and `pr-diff.omitted.txt` hold long single lines that flood the output.
+  Search a specific file or directory, count matches first (`grep -c`) or list files (`grep -l`),
+  and use `grep -o` with a short context.
 - For per-screenshot DOM content, prefer reading
   `debug-data/replays/<role>/<replayId>/screenshots/<name>.html` rather than parsing the raw
   `<name>.metadata.json`.

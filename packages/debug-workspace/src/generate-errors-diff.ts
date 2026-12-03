@@ -83,7 +83,7 @@ const toErrorOccurrence = (
   switch (entry.kind) {
     case "error":
       // Puppeteer's `pageerror`, a duplicate of the window listener's
-      // `unhandled-window-error` entry for the same crash.
+      // `unhandled-window-error` or `unhandled-promise-rejection` entry.
       if (data.type === "unhandled-error") {
         return undefined;
       }
@@ -102,7 +102,12 @@ const toErrorOccurrence = (
       };
     case "consoleMessage":
       return data.type === "error"
-        ? { category: "console", type: "console.error", message, frames: [] }
+        ? {
+            category: "console",
+            type: "console.error",
+            message,
+            frames: formatErrorStackFrames(data, STACK_FRAMES_SHOWN),
+          }
         : undefined;
     default:
       return undefined;
@@ -174,7 +179,9 @@ const formatErrorsDiff = (groups: ErrorGroup[]): string => {
     "4+ digits, and numbers and query strings in URLs ignored). Each group: which replay logged",
     "it, how often, and where it first occurs in each replay: virtual time and [n], the index in",
     "that replay's timeline.ndjson.",
-    "Frames marked [unmapped] point into the bundled assets. console.error messages have no stack.",
+    "Frames marked [unmapped] point into the bundled assets. A console.error's frames are where the",
+    "Error passed to it was thrown; messages logged without an Error, and those from older replays,",
+    "have none.",
     "",
   ];
   for (const [category, title] of [

@@ -1,3 +1,4 @@
+import { stripAntigravityToolOutputs } from "../antigravity/strip-antigravity-tool-outputs";
 import { stripClaudeCodeToolOutputs } from "../claude-code/strip-claude-code-tool-outputs";
 import { stripCodexToolOutputs } from "../codex/strip-codex-tool-outputs";
 import { stripCursorToolOutputs } from "../cursor/strip-cursor-tool-outputs";
@@ -24,5 +25,6 @@ export const TOOL_OUTPUT_STRIPPERS: {
   opencode: stripOpenCodeToolOutputs,
   codex: stripCodexToolOutputs,
   cursor: stripCursorToolOutputs,
+  antigravity: stripAntigravityToolOutputs,
   other: stripAtifRawFiles,
 };

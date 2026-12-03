@@ -29,7 +29,9 @@ export interface AgentTraceRawFile {
    * session's spool directory. Cursor mixes both: transcripts relative to
    * `~/.cursor/projects` (or `transcript/<name>` when found elsewhere) and
    * events as `hook-events/<name>`. Agents whose sessions live in a database
-   * (OpenCode) carry one synthesised export file instead.
+   * (OpenCode) carry one synthesised export file instead. Antigravity's are
+   * relative to `~/.gemini/antigravity-cli`, plus a synthesised
+   * `conversation_summaries.json`.
    */
   relativePath: string;
   mtimeMs: number;

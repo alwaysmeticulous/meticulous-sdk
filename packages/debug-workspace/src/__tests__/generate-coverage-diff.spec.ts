@@ -115,6 +115,46 @@ describe("generateCoverageDiff", () => {
     );
   });
 
+  it("leaves out PR files that don't run in the browser, and annotates the PR diff with coverage", () => {
+    const configDiff = [
+      "diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts",
+      "--- a/apps/web/vite.config.ts",
+      "+++ b/apps/web/vite.config.ts",
+      "@@ -1,1 +1,1 @@",
+      "-export default {};",
+      '+export default { base: "/" };',
+      "",
+    ].join("\n");
+    writeFileSync(join(debugData, "pr-diff.txt"), `${PR_DIFF}${configDiff}`);
+
+    generateCoverageDiff(debugContext(), workspace, {
+      "head1-vs-base1": {
+        wholeReplay: available(
+          [["apps/web/src/Status.tsx", [[1, 11]]]],
+          [["apps/web/src/Status.tsx", [[1, 12]]]],
+        ),
+        screenshot: null,
+      },
+    });
+
+    expect(readOutput()).toContain(
+      "(1 PR file(s) not listed: neither replay executed them, and they don't run in the browser",
+    );
+    expect(readOutput()).not.toContain("vite.config.ts");
+    const annotated = readFileSync(
+      join(debugData, "coverage-diff", "head1-vs-base1.pr-diff.txt"),
+      "utf8",
+    );
+    expect(annotated).toContain(
+      [
+        "ran   -  const pill = derivePill(row);",
+        "ran   +  const pill = row.operationalStatus;",
+        "no    +  if (!pill) return null;",
+      ].join("\n"),
+    );
+    expect(annotated).not.toContain("vite.config.ts");
+  });
+
   it("says a PR file that has no coverage didn't execute", () => {
     writeFileSync(join(debugData, "pr-diff.txt"), PR_DIFF);
 

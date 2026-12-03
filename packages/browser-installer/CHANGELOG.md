@@ -1,5 +1,12 @@
 # @alwaysmeticulous/browser-installer
 
+## 3.16.0
+
+### Patch Changes
+
+- [#19566](https://github.com/alwaysmeticulous/meticulous/pull/19566) [`3eec41b`](https://github.com/alwaysmeticulous/meticulous/commit/3eec41be9f77f645ed4ed0332254217cd210dc43) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Upgrade to puppeteer-core 25.18.1 and `@puppeteer/browsers` 3.2.7, so local replays and recordings
+  download Chrome for Testing 157.0.8103.78 (was 156.0.8078.47), matching cloud replays.
+
 ## 3.11.0
 
 ### Patch Changes

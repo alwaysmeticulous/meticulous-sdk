@@ -9,6 +9,7 @@ export type {
   AgentSwarmTestingPassthroughReport,
   AgentSwarmTestingPassthroughResult,
   BeMockCall,
+  BeMockCallAnsweredBy,
   BeMockCallsReport,
   BeMockFailedMessage,
   BeMockInstallMessage,

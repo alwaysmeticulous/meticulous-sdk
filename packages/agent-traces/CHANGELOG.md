@@ -1,5 +1,13 @@
 # @alwaysmeticulous/agent-traces
 
+## 3.16.0
+
+### Minor Changes
+
+- [#19722](https://github.com/alwaysmeticulous/meticulous/pull/19722) [`e82b7d7`](https://github.com/alwaysmeticulous/meticulous/commit/e82b7d77bce93c4beffac7d1282e9657136dea78) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Add Antigravity as an agent: `AGENT_TRACE_AGENTS` gains `antigravity`, with `buildAntigravityPayload` converting a session's conversation transcripts (and its subagents') to ATIF and `stripAntigravityToolOutputs` for tool output exclusion. `meticulous traces upload` doesn't read Antigravity sessions from files, so `FILE_TRACE_AGENTS` excludes it. Code that switches exhaustively over `AgentTraceAgent` needs an `antigravity` case.
+
+- [#19659](https://github.com/alwaysmeticulous/meticulous/pull/19659) [`939d046`](https://github.com/alwaysmeticulous/meticulous/commit/939d046812b2185be59d669be6871d99c37d2b21) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Record the skills Claude Code, Codex and Cursor load into a session without a file read (Claude Code's `/name` and `Skill` tool, Codex's `$name`, Cursor's `/name`) by name and `SKILL.md` path in the step's `extra.loaded_skills`, readable with `getLoadedSkills`. The skill's body is still left out of the trajectory.
+
 ## 3.2.0
 
 ### Minor Changes

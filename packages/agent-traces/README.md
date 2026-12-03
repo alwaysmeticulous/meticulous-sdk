@@ -2,8 +2,8 @@
 
 # @alwaysmeticulous/agent-traces
 
-Turns coding-agent sessions (Claude Code, Codex, Cursor, Devin, OpenCode and
-Pi) into [ATIF](https://github.com/harbor-framework/harbor/blob/main/rfcs/0001-trajectory-format.md) trajectories and
+Turns coding-agent sessions (Claude Code, Codex, Cursor, Devin, OpenCode, Pi
+and Antigravity) into [ATIF](https://github.com/harbor-framework/harbor/blob/main/rfcs/0001-trajectory-format.md) trajectories and
 prepares them for upload to Meticulous. The converters work on file contents
 that have already been read. `findTraceSessions` (`src/from-files/`) finds
 the sessions in files and directories a user names, for

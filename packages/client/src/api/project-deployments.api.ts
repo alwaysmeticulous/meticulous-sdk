@@ -81,6 +81,8 @@ export interface RequestDeploymentSourceMapArtifactUploadParams {
   projectDeploymentId: string;
   size: number;
   sourceMapSha256?: string | undefined;
+  /** Set when uploading the deployment's single packed map object. */
+  sourceMapBundle?: boolean | undefined;
 }
 
 export interface RequestDeploymentSourceMapArtifactUploadResponse {
@@ -695,6 +697,7 @@ export const downloadProjectDeployment = async ({
   client,
   deploymentUploadId,
   includeChunkFilesIndex,
+  allowRepackedChunks,
 }: {
   client: MeticulousClient;
   deploymentUploadId: string;
@@ -703,12 +706,19 @@ export const downloadProjectDeployment = async ({
    * `assetChunkFilesIndexUrls`.
    */
   includeChunkFilesIndex?: boolean;
+  /**
+   * The caller handles a `chunked` response, so a single-archive upload the
+   * server has split into chunks may be returned as those chunks.
+   */
+  allowRepackedChunks?: boolean;
 }): Promise<DownloadDeploymentResponse> => {
+  const params = {
+    ...(includeChunkFilesIndex ? { includeChunkFilesIndex: true } : {}),
+    ...(allowRepackedChunks ? { allowRepackedChunks: true } : {}),
+  };
   const { data } = await client.get<DownloadDeploymentResponse>(
     `project-deployments/${deploymentUploadId}`,
-    includeChunkFilesIndex
-      ? { params: { includeChunkFilesIndex: true } }
-      : undefined,
+    Object.keys(params).length > 0 ? { params } : undefined,
   );
   return data;
 };

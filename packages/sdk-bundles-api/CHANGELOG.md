@@ -1,5 +1,16 @@
 # @alwaysmeticulous/sdk-bundles-api
 
+## 3.16.0
+
+### Patch Changes
+
+- [#20004](https://github.com/alwaysmeticulous/meticulous/pull/20004) [`92dd167`](https://github.com/alwaysmeticulous/meticulous/commit/92dd1679b7b6cfb35a358de0855ade71e5f534af) Thanks [@phreppo](https://github.com/phreppo)! - Add the optional `disableRelevantStylesheetContent` to `ReplayExecutionOptions`, which skips capturing each screenshot's relevant-stylesheet metadata. Older bundles ignore it.
+
+- [#20054](https://github.com/alwaysmeticulous/meticulous/pull/20054) [`caa2832`](https://github.com/alwaysmeticulous/meticulous/commit/caa28321f68d08433845886889019ef160a14eba) Thanks [@phreppo](https://github.com/phreppo)! - Add the optional `skipArtifactsUnreadBySelection` and `skipPerScreenshotMappedCoverage` to `ReplayExecutionOptions`, which skip replay artifacts session selection never reads. Older bundles ignore them.
+
+- Updated dependencies [[`83a6095`](https://github.com/alwaysmeticulous/meticulous/commit/83a60955f076ee766901a221c47a230f2a87aa5d), [`ade2be9`](https://github.com/alwaysmeticulous/meticulous/commit/ade2be9591a4c9ef79e0a45c60c7f0a397ac649a), [`c560b8d`](https://github.com/alwaysmeticulous/meticulous/commit/c560b8d7813b9f6ece919203c2788d6b5cdb250f), [`fb8cdd8`](https://github.com/alwaysmeticulous/meticulous/commit/fb8cdd8e73458ef3e8425fe51834401d7244fb5a), [`d53d432`](https://github.com/alwaysmeticulous/meticulous/commit/d53d4323e041ce295f39ae155d22e3f203839e7e)]:
+  - @alwaysmeticulous/api@3.16.0
+
 ## 3.13.0
 
 ### Patch Changes

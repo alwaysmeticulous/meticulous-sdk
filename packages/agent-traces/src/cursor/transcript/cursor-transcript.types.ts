@@ -1,3 +1,5 @@
+import type { AtifLoadedSkill } from "../../atif/loaded-skills.types";
+
 /**
  * Cursor's transcripts hold each message's text and tool calls only: no
  * timestamps, model, usage or tool results, and tool calls have no ids.
@@ -13,6 +15,8 @@ export interface CursorUserEntry {
   text: string;
   /** From the prompt's `<timestamp>` tag, which has minute precision. */
   timestamp: string | null;
+  /** Skills the user invoked with the prompt; their bodies are dropped. */
+  attachedSkills: AtifLoadedSkill[];
 }
 
 export interface CursorAssistantEntry {

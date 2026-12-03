@@ -1,5 +1,21 @@
 # @alwaysmeticulous/api
 
+## 3.16.0
+
+### Minor Changes
+
+- [#19947](https://github.com/alwaysmeticulous/meticulous/pull/19947) [`83a6095`](https://github.com/alwaysmeticulous/meticulous/commit/83a60955f076ee766901a221c47a230f2a87aa5d) Thanks [@Genora51](https://github.com/Genora51)! - Add optional multi-hop origin provenance fields (`hopCount`, `originHeadTestRunId`, `originBaseTestRunId`, `originExecutedAt`) to `AdoptedReplay`.
+
+- [#19737](https://github.com/alwaysmeticulous/meticulous/pull/19737) [`ade2be9`](https://github.com/alwaysmeticulous/meticulous/commit/ade2be9591a4c9ef79e0a45c60c7f0a397ac649a) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Add `"script"` to `FailedNetworkRequest["transport"]`: a cross-origin `<script>` that fired `error` while recording. Code that reads `failedNetworkRequests` should expect entries with this transport.
+
+- [#20051](https://github.com/alwaysmeticulous/meticulous/pull/20051) [`c560b8d`](https://github.com/alwaysmeticulous/meticulous/commit/c560b8d7813b9f6ece919203c2788d6b5cdb250f) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Add the optional `SessionData.timerLag` field (`RecordingTimerLag[]`): how late JavaScript timers ran on the recording page, and the long animation frames behind it. Only recordings that ask for it carry it; older readers ignore it.
+
+- [#20134](https://github.com/alwaysmeticulous/meticulous/pull/20134) [`d53d432`](https://github.com/alwaysmeticulous/meticulous/commit/d53d4323e041ce295f39ae155d22e3f203839e7e) Thanks [@narobertson42](https://github.com/narobertson42)! - Add the `tar.zst` deployment archive type and teach the archive readers to decompress it. Nothing uploads `tar.zst` yet.
+
+### Patch Changes
+
+- [#19855](https://github.com/alwaysmeticulous/meticulous/pull/19855) [`fb8cdd8`](https://github.com/alwaysmeticulous/meticulous/commit/fb8cdd8e73458ef3e8425fe51834401d7244fb5a) Thanks [@phreppo](https://github.com/phreppo)! - `ChunkedDownloadResponse` has an optional `repackedFromSingleArchive`, set when the chunks were cut from a single-archive upload that callers can download instead.
+
 ## 3.13.0
 
 ### Minor Changes

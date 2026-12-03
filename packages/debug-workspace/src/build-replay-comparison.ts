@@ -1,8 +1,9 @@
-import { existsSync, readdirSync, readFileSync } from "fs";
+import { existsSync, readdirSync } from "fs";
 import { basename, join } from "path";
 import { getMeticulousLocalDataDir } from "@alwaysmeticulous/common";
 import chalk from "chalk";
 import { DEBUG_DATA_DIRECTORY } from "./debug-constants";
+import { readReplayedSessionId } from "./session-recordings";
 import { readReplayTimeline } from "./replay-walk";
 
 export interface ReplayComparisonEntry {
@@ -70,22 +71,6 @@ const extractReplayStats = (replayDir: string): ReplayStats => {
     ...timelineStats,
     screenshotCount,
   };
-};
-
-const readReplayedSessionId = (replayDir: string): string | null => {
-  const paramsPath = join(replayDir, "launchBrowserAndReplayParams.json");
-  if (!existsSync(paramsPath)) {
-    return null;
-  }
-  try {
-    const params = JSON.parse(readFileSync(paramsPath, "utf8")) as {
-      session?: { id?: unknown };
-    };
-    const id = params.session?.id;
-    return typeof id === "string" ? id : null;
-  } catch {
-    return null;
-  }
 };
 
 const countTimelineEntries = (

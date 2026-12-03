@@ -1,6 +1,13 @@
+import { mkdtempSync, readFileSync, rmSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
 import { describe, expect, it } from "vitest";
+import { DEBUG_DATA_DIRECTORY } from "../debug-constants";
 import { describeSessionVariant } from "../describe-session-variant";
-import { formatSessionRequests } from "../generate-session-requests";
+import {
+  formatSessionRequests,
+  writeSessionRequests,
+} from "../generate-session-requests";
 
 const session = {
   pollyHAR: {
@@ -58,9 +65,9 @@ describe("formatSessionRequests", () => {
     const body = lines.slice(lines.indexOf("") + 1);
 
     expect(body).toEqual([
-      "#0 @18:15:10.001 GET https://app.example.com/api/items?page=1 -> 200 res=[]",
-      "#1 @18:15:10.500 GET https://app.example.com/api/items?page=2 -> 200 patched=db-patch-direct",
-      '#2 @18:15:11.596 POST https://app.example.com/graphql op=GetUser -> 200 17B req={"operationName":"GetUser","variables":{"id":"u1"}} res={"data": {"id":1}}',
+      "#1 @18:15:10.001 GET https://app.example.com/api/items?page=1 -> 200 res=[]",
+      "#2 @18:15:10.500 GET https://app.example.com/api/items?page=2 -> 200 patched=db-patch-direct",
+      '#3 @18:15:11.596 POST https://app.example.com/graphql op=GetUser -> 200 17B req={"operationName":"GetUser","variables":{"id":"u1"}} res={"data": {"id":1}}',
     ]);
   });
 
@@ -98,8 +105,8 @@ describe("formatSessionRequests", () => {
       }) ?? [];
 
     expect(lines.slice(lines.lastIndexOf("") + 3)).toEqual([
-      "GET https://app.example.com/api/items?page=1 x2: #0 #2",
-      "POST https://app.example.com/graphql op=GetUser x2: #3 #5",
+      "GET https://app.example.com/api/items?page=1 x2: #1 #3",
+      "POST https://app.example.com/graphql op=GetUser x2: #4 #6",
     ]);
   });
 
@@ -125,8 +132,51 @@ describe("formatSessionRequests", () => {
       }) ?? [];
 
     expect(lines.at(-1)).toBe(
-      `#0 @? GET https://a.test/ -> 200 res=${longBody.slice(0, 200)}...`,
+      `#1 @? GET https://a.test/ -> 200 res=${longBody.slice(0, 300)}... full=1.txt`,
     );
+  });
+
+  it("keeps the whole body of a request cut short in the index", () => {
+    const workspace = mkdtempSync(join(tmpdir(), "met-session-requests-"));
+    try {
+      writeSessionRequests(workspace, "s1", {
+        pollyHAR: {
+          pollyHAR: {
+            Meticulous_1: {
+              log: {
+                entries: [
+                  {
+                    _order: 7,
+                    request: { method: "GET", url: "https://a.test/" },
+                    response: {
+                      status: 200,
+                      content: {
+                        text: JSON.stringify({ items: "x".repeat(400) }),
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      });
+
+      expect(
+        readFileSync(
+          join(
+            workspace,
+            DEBUG_DATA_DIRECTORY,
+            "session-requests",
+            "s1",
+            "1.txt",
+          ),
+          "utf8",
+        ),
+      ).toContain(`"items": "${"x".repeat(400)}"`);
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
   });
 
   it("returns null for a session without recorded requests", () => {

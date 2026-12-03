@@ -13,6 +13,8 @@ import {
 } from "zlib";
 import axios from "axios";
 import axiosRetry from "axios-retry";
+import type { TarDeploymentArchiveType } from "@alwaysmeticulous/api";
+import { createTarArchiveDecompression } from "@alwaysmeticulous/common";
 import { InflateRaw } from "fast-zlib";
 import pLimit from "p-limit";
 import { Parser as TarParser, extract as tarExtract } from "tar";
@@ -405,6 +407,11 @@ export interface StreamDownloadAndInflateTarOptions {
    * streams at once. `inflateMs` is not measured in this mode and stays 0.
    */
   inflateOnThreadPool?: boolean;
+  /**
+   * How the blob is compressed. Defaults to `tar.d`. A `tar.zst` blob is
+   * always decompressed on the thread pool, so `inflateMs` stays 0.
+   */
+  archiveType?: TarDeploymentArchiveType;
 }
 
 /**
@@ -495,9 +502,16 @@ export const streamDownloadAndInflateTar = async (
       progress = opts.progressBar?.trackStream(
         parseInt(String(response.headers["content-length"] ?? "0"), 10),
       );
-      const threadPoolInflate = opts.inflateOnThreadPool
-        ? createThreadPoolInflateRawStream()
-        : undefined;
+      const zstdDecompression =
+        opts.archiveType === "tar.zst"
+          ? createTarArchiveDecompression("tar.zst", {
+              chunkSize: STREAMING_HIGH_WATER_MARK,
+            })
+          : undefined;
+      const threadPoolInflate =
+        zstdDecompression == null && opts.inflateOnThreadPool
+          ? createThreadPoolInflateRawStream()
+          : undefined;
       const output = createWriteStream(outputTarFilePath, {
         highWaterMark: STREAMING_HIGH_WATER_MARK,
       });
@@ -505,13 +519,18 @@ export const streamDownloadAndInflateTar = async (
         [
           response.data as Readable,
           ...(progress ? [progress.stream] : []),
-          threadPoolInflate ?? createFastInflateRawStream(stats),
+          ...(zstdDecompression?.transforms ?? [
+            threadPoolInflate ?? createFastInflateRawStream(stats),
+          ]),
           output,
         ],
         { signal: abortController.signal },
       );
 
-      if (threadPoolInflate) {
+      if (zstdDecompression) {
+        stats.compressedBytes = zstdDecompression.compressedBytes();
+        stats.inflatedBytes = output.bytesWritten;
+      } else if (threadPoolInflate) {
         stats.compressedBytes = threadPoolInflate.bytesWritten;
         stats.inflatedBytes = output.bytesWritten;
       }

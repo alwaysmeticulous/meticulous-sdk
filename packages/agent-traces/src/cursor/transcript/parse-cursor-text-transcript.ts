@@ -1,4 +1,4 @@
-import { cleanUserText } from "./clean-message-text";
+import { toUserEntry } from "./to-user-entry";
 import type {
   CursorToolUse,
   CursorTranscriptEntry,
@@ -90,7 +90,7 @@ const addLine = (message: OpenMessage, line: string): void => {
 const toEntry = (message: OpenMessage): CursorTranscriptEntry => {
   const text = message.lines.join("\n").trim();
   if (message.role === "user") {
-    return { kind: "user", ...cleanUserText(text) };
+    return toUserEntry(text);
   }
   return {
     kind: "assistant",

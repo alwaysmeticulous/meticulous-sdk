@@ -7,6 +7,7 @@ import { join, resolve } from "path";
 import type {
   AssetUploadMetadata,
   DeploymentArchiveType,
+  TarDeploymentArchiveType,
   TestRun,
   TestRunTriggerDebugContext,
 } from "@alwaysmeticulous/api";
@@ -36,10 +37,11 @@ import {
 } from "./deployment-in-progress";
 import { withCompletedUpload } from "./completed-upload";
 import { pollWhileBaseNotFound } from "./poll-for-base-test-run";
+import { MultipartCompressingUploader } from "./upload-utils/multipart-compressing-uploader";
 import {
-  MultipartCompressingUploader,
-  UPLOAD_ARCHIVE_FILE_FORMAT,
-} from "./upload-utils/multipart-compressing-uploader";
+  getPreferredUploadArchiveType,
+  isRejectedArchiveTypeError,
+} from "./upload-utils/upload-archive-type";
 
 export interface UploadAssetsOptions extends ProjectIdentifier {
   apiToken: string | null | undefined;
@@ -143,14 +145,14 @@ export const uploadAssetsFromTarStream = async (
   if ("alreadyUploaded" in uploadBytesResult) {
     return {
       uploadId: uploadBytesResult.uploadId,
-      archiveType: UPLOAD_ARCHIVE_FILE_FORMAT,
+      archiveType: uploadBytesResult.archiveType,
       testRun: uploadBytesResult.testRun,
       ...(uploadBytesResult.message
         ? { message: uploadBytesResult.message }
         : {}),
     };
   }
-  const { uploadId, multipartUploadInfo } = uploadBytesResult;
+  const { uploadId, multipartUploadInfo, archiveType } = uploadBytesResult;
 
   if (gitDiffOutput) {
     await uploadGitDiffToS3({
@@ -177,7 +179,7 @@ export const uploadAssetsFromTarStream = async (
     waitForBase,
     rewrites,
     createDeployment,
-    archiveType: UPLOAD_ARCHIVE_FILE_FORMAT,
+    archiveType,
     multipartUploadInfo,
     ...(projectId ? { projectId } : {}),
     ...(debugContext ? { debugContext } : {}),
@@ -185,7 +187,7 @@ export const uploadAssetsFromTarStream = async (
 
   return {
     uploadId: effectiveUploadId,
-    archiveType: UPLOAD_ARCHIVE_FILE_FORMAT,
+    archiveType,
     testRun,
     ...(message ? { message } : {}),
     ...(commentsDisabledForAuthor ? { commentsDisabledForAuthor: true } : {}),
@@ -339,13 +341,21 @@ const completeUploadAndWaitForBase = async ({
  * deprecated fused path and the build/trigger split (`uploadBuild`).
  */
 type UploadAssetBytesFromTarSourceResult =
-  | { uploadId: string; multipartUploadInfo: MultiPartUploadInfo }
+  | UploadedAssetBytes
   | {
       alreadyUploaded: true;
       uploadId: string;
+      /** The format this client asked for; the reused upload may differ. */
+      archiveType: TarDeploymentArchiveType;
       testRun: TestRun;
       message?: string;
     };
+
+export interface UploadedAssetBytes {
+  uploadId: string;
+  multipartUploadInfo: MultiPartUploadInfo;
+  archiveType: TarDeploymentArchiveType;
+}
 
 export const uploadAssetBytesFromDirectory = async ({
   client,
@@ -354,7 +364,7 @@ export const uploadAssetBytesFromDirectory = async ({
 }: ProjectIdentifier & {
   client: ReturnType<typeof createClient>;
   folderPath: string;
-}): Promise<{ uploadId: string; multipartUploadInfo: MultiPartUploadInfo }> => {
+}): Promise<UploadedAssetBytes> => {
   const result = await uploadAssetBytesFromTarSource({
     client,
     folderPath,
@@ -381,7 +391,7 @@ export const uploadAssetBytesFromTarStream = async ({
 }: ProjectIdentifier & {
   client: ReturnType<typeof createClient>;
   tarStream: NodeJS.ReadableStream;
-}): Promise<{ uploadId: string; multipartUploadInfo: MultiPartUploadInfo }> => {
+}): Promise<UploadedAssetBytes> => {
   const result = await uploadAssetBytesFromTarSource({
     client,
     tarStream,
@@ -411,13 +421,28 @@ const uploadAssetBytesFromTarSource = async ({
 }): Promise<UploadAssetBytesFromTarSourceResult> => {
   const logger = initLogger();
 
-  const multipartResponse = await requestMultipartAssetUpload({
-    client,
-    archiveType: UPLOAD_ARCHIVE_FILE_FORMAT,
-    ...(projectId ? { projectId } : {}),
-    ...(commitSha ? { commitSha } : {}),
-    ...(deduplicateCommitUpload ? { deduplicateCommitUpload: true } : {}),
-  });
+  const requestUpload = (archiveType: TarDeploymentArchiveType) =>
+    requestMultipartAssetUpload({
+      client,
+      archiveType,
+      ...(projectId ? { projectId } : {}),
+      ...(commitSha ? { commitSha } : {}),
+      ...(deduplicateCommitUpload ? { deduplicateCommitUpload: true } : {}),
+    });
+  let archiveType = getPreferredUploadArchiveType();
+  let multipartResponse: Awaited<ReturnType<typeof requestUpload>>;
+  try {
+    multipartResponse = await requestUpload(archiveType);
+  } catch (error) {
+    if (archiveType !== "tar.zst" || !isRejectedArchiveTypeError(error)) {
+      throw error;
+    }
+    logger.info(
+      "The Meticulous backend rejected the zstd upload request (HTTP 400), as older backends do; uploading a deflate archive instead",
+    );
+    archiveType = "tar.d";
+    multipartResponse = await requestUpload(archiveType);
+  }
 
   if (multipartResponse.alreadyUploaded && multipartResponse.testRun) {
     logger.info(
@@ -427,6 +452,7 @@ const uploadAssetBytesFromTarSource = async ({
     return {
       alreadyUploaded: true,
       uploadId: multipartResponse.uploadId,
+      archiveType,
       testRun: multipartResponse.testRun,
       ...(multipartResponse.message
         ? { message: multipartResponse.message }
@@ -442,6 +468,7 @@ const uploadAssetBytesFromTarSource = async ({
   const uploader = new MultipartCompressingUploader({
     ...(folderPath ? { folderPath } : {}),
     ...(tarStream ? { tarStream } : {}),
+    archiveType,
     uploadPartUrls,
     uploadChunkSize,
     awsUploadId,
@@ -452,9 +479,11 @@ const uploadAssetBytesFromTarSource = async ({
   });
   const multipartUploadInfo = await uploader.execute();
 
-  logger.info(`Deployment assets ${uploadId} uploaded successfully`);
+  logger.info(
+    `Deployment assets ${uploadId} uploaded successfully (${archiveType})`,
+  );
 
-  return { uploadId, multipartUploadInfo };
+  return { uploadId, multipartUploadInfo, archiveType };
 };
 
 const uploadAssetsStreaming = async ({
@@ -483,14 +512,14 @@ const uploadAssetsStreaming = async ({
   if ("alreadyUploaded" in uploadBytesResult) {
     return {
       uploadId: uploadBytesResult.uploadId,
-      archiveType: UPLOAD_ARCHIVE_FILE_FORMAT,
+      archiveType: uploadBytesResult.archiveType,
       testRun: uploadBytesResult.testRun,
       ...(uploadBytesResult.message
         ? { message: uploadBytesResult.message }
         : {}),
     };
   }
-  const { uploadId, multipartUploadInfo } = uploadBytesResult;
+  const { uploadId, multipartUploadInfo, archiveType } = uploadBytesResult;
 
   if (gitDiffOutput) {
     await uploadGitDiffToS3({
@@ -517,7 +546,7 @@ const uploadAssetsStreaming = async ({
     waitForBase,
     rewrites,
     createDeployment,
-    archiveType: UPLOAD_ARCHIVE_FILE_FORMAT,
+    archiveType,
     multipartUploadInfo,
     ...(projectId ? { projectId } : {}),
     ...(debugContext ? { debugContext } : {}),
@@ -525,7 +554,7 @@ const uploadAssetsStreaming = async ({
 
   return {
     uploadId: effectiveUploadId,
-    archiveType: UPLOAD_ARCHIVE_FILE_FORMAT,
+    archiveType,
     testRun,
     ...(message ? { message } : {}),
     ...(commentsDisabledForAuthor ? { commentsDisabledForAuthor: true } : {}),

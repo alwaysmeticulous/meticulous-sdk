@@ -156,6 +156,7 @@ export {
   StreamingXhrResponseData,
 } from "./sdk-bundle-api/sdk-to-bundle/streaming-xhr-data";
 export { FailedNetworkRequest } from "./sdk-bundle-api/sdk-to-bundle/failed-network-request";
+export { RecordingTimerLag } from "./sdk-bundle-api/sdk-to-bundle/recording-timer-lag";
 export { Replay } from "./replay/replay.types";
 export {
   ScreenshotAssertionsOptions,
@@ -212,7 +213,10 @@ export {
 export { AssetUploadMetadata } from "./sdk-bundle-api/sdk-to-bundle/asset-upload-metadata";
 export { S3Location } from "./s3.types";
 export { CompanionAssetsInfo } from "./sdk-bundle-api/sdk-to-bundle/companion-assets";
-export { DeploymentArchiveType } from "./sdk-bundle-api/sdk-to-bundle/deployment-archive-type";
+export {
+  DeploymentArchiveType,
+  TarDeploymentArchiveType,
+} from "./sdk-bundle-api/sdk-to-bundle/deployment-archive-type";
 export {
   Snapshot,
   CustomCheckInput,

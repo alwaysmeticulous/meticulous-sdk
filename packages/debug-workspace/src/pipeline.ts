@@ -2,13 +2,10 @@ import { mkdirSync } from "fs";
 import { join } from "path";
 import type { MeticulousClient } from "@alwaysmeticulous/client";
 import chalk from "chalk";
-import type { ReplayComparisonEntry } from "./build-replay-comparison";
-import type { ScreenshotMapEntry } from "./build-screenshot-map";
 import { getDebugSessionsDir } from "./debug-constants";
 import type { DebugContext } from "./debug.types";
 import { downloadDebugData } from "./download-debug-data";
-import type { DomDiffMap } from "./fetch-dom-diffs";
-import type { FileMetadataEntry } from "./generate-debug-workspace";
+import type { GenerateDebugWorkspaceOptions } from "./generate-debug-workspace";
 import { generateDebugWorkspace } from "./generate-debug-workspace";
 import { resolveDebugContext } from "./resolve-debug-context";
 
@@ -31,17 +28,7 @@ export interface DebugPipelineOptions {
     | undefined;
   templatesDir?: string | undefined;
   additionalTemplatesDir?: string | undefined;
-  writeContextJson?:
-    | ((
-        debugContext: DebugContext,
-        workspaceDir: string,
-        fileMetadata: FileMetadataEntry[],
-        projectRepoDir: string | undefined,
-        screenshotMap: Record<string, ScreenshotMapEntry>,
-        replayComparison: ReplayComparisonEntry[],
-        domDiffMap: DomDiffMap,
-      ) => void)
-    | undefined;
+  writeContextJson?: GenerateDebugWorkspaceOptions["writeContextJson"];
   onWorkspaceReady?:
     | ((workspaceDir: string, projectRepoDir: string | undefined) => void)
     | undefined;

@@ -2,33 +2,24 @@ import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
 import { DEBUG_DATA_DIRECTORY } from "./debug-constants";
 import { getGraphQLOperationNames } from "./format-polly-replay";
+import { listRecordedRequests } from "./recorded-requests";
+import type {
+  NumberedRecording,
+  RecordedRequest,
+  SessionWithRequests,
+} from "./recorded-requests.types";
 
-const MAX_BODY_PREVIEW_LENGTH = 200;
+const MAX_BODY_PREVIEW_LENGTH = 300;
 const BODY_PREVIEW_SCAN_LENGTH = MAX_BODY_PREVIEW_LENGTH * 4;
-
-interface RecordedRequest {
-  _order?: number;
-  startedDateTime?: string;
-  _meticulousNetworkPatched?: string;
-  request?: { url?: string; method?: string; postData?: { text?: string } };
-  response?: {
-    status?: number;
-    content?: { text?: string; size?: number; encoding?: string };
-  };
-}
-
-export interface SessionWithRequests {
-  pollyHAR?: {
-    pollyHAR?: Record<string, { log?: { entries?: RecordedRequest[] } }>;
-  };
-}
+const MAX_FULL_BODY_LENGTH = 256 * 1024;
+const MAX_PRETTY_PRINT_LENGTH = 2 * 1024 * 1024;
 
 /**
  * Writes `session-requests/<sessionId>.txt` for a downloaded session (its
- * parsed `data.json`): every recorded network request on one line, keyed by
- * the `#<order>` that `network-log/` shows as `rec=#<order>` for the recording
- * a replayed request was served, followed by the requests recorded more than
- * once. Saves digging request and response bodies out of the session's
+ * parsed `data.json`): every recorded network request on one line, numbered
+ * in the order they started (`#<n>`, which `network-log/` shows as `rec=#<n>`
+ * for the recording a replayed request was served), followed by the requests
+ * recorded more than once. Saves digging request and response bodies out of the session's
  * single-line `data.json`. Returns whether it wrote the file.
  */
 export const writeSessionRequests = (
@@ -44,6 +35,14 @@ export const writeSessionRequests = (
     const outDir = join(workspaceDir, DEBUG_DATA_DIRECTORY, "session-requests");
     mkdirSync(outDir, { recursive: true });
     writeFileSync(join(outDir, `${sessionId}.txt`), lines.join("\n") + "\n");
+    const fullBodies = collectFullBodies(listRecordedRequests(session));
+    if (fullBodies.length > 0) {
+      const bodiesDir = join(outDir, sessionId);
+      mkdirSync(bodiesDir, { recursive: true });
+      for (const { fileName, content } of fullBodies) {
+        writeFileSync(join(bodiesDir, fileName), content);
+      }
+    }
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -57,49 +56,33 @@ export const writeSessionRequests = (
 export const formatSessionRequests = (
   session: SessionWithRequests,
 ): string[] | null => {
-  const recordings = Object.entries(session.pollyHAR?.pollyHAR ?? {});
-  const entries = recordings
-    .flatMap(([recordingName, recording]) =>
-      (recording?.log?.entries ?? []).map((entry) => ({
-        entry,
-        recordingName,
-      })),
-    )
-    .sort(
-      (a, b) =>
-        (a.entry._order ?? Number.MAX_SAFE_INTEGER) -
-        (b.entry._order ?? Number.MAX_SAFE_INTEGER),
-    );
+  const entries = listRecordedRequests(session);
   if (entries.length === 0) {
     return null;
   }
-  const showRecordingName = recordings.length > 1;
+  const showRecordingName =
+    Object.keys(session.pollyHAR?.pollyHAR ?? {}).length > 1;
 
   const lines = [
-    `Recorded network requests (${entries.length}), in recorded order. Format:`,
-    "#<order> @<recorded time> METHOD URL [op=<GraphQL operation>] -> <status> [<response bytes>B] [patched=<source>] [req=<request body>] [res=<response body>]",
-    `Bodies are cut at ${MAX_BODY_PREVIEW_LENGTH} characters; read the full ones from data.json, e.g.`,
-    "jq '.pollyHAR.pollyHAR[].log.entries[] | select(._order == 12)' sessions/<id>/data.json",
+    `Recorded network requests (${entries.length}), numbered in the order they started. Format:`,
+    "#<n> @<recorded time> METHOD URL [op=<GraphQL operation>] -> <status> [<response bytes>B] [patched=<source>] [req=<request body>] [res=<response body>] [full=<n>.txt]",
+    `Bodies are cut at ${MAX_BODY_PREVIEW_LENGTH} characters. full=<n>.txt marks a request whose request and response bodies are in`,
+    `full, pretty-printed, in the directory next to this file named after the session (each cut at ${MAX_FULL_BODY_LENGTH / 1024} KB).`,
     "",
   ];
-  for (const { entry, recordingName } of entries) {
-    lines.push(
-      formatRecordedRequest(
-        entry,
-        showRecordingName ? recordingName : undefined,
-      ),
-    );
+  for (const recording of entries) {
+    lines.push(formatRecordedRequest(recording, showRecordingName));
   }
 
-  const repeated = findRepeatedRequests(entries.map(({ entry }) => entry));
+  const repeated = findRepeatedRequests(entries);
   if (repeated.length > 0) {
     lines.push(
       "",
       `== Requests recorded more than once with the same method, URL and body (${repeated.length}). A replay`,
       "== serves their recordings in recorded order, so one call more or fewer shifts which recording each later call gets.",
       ...repeated.map(
-        ({ key, orders }) =>
-          `${key} x${orders.length}: ${orders.map((o) => `#${o}`).join(" ")}`,
+        ({ key, numbers }) =>
+          `${key} x${numbers.length}: ${numbers.map((n) => `#${n}`).join(" ")}`,
       ),
     );
   }
@@ -107,16 +90,17 @@ export const formatSessionRequests = (
 };
 
 const formatRecordedRequest = (
-  entry: RecordedRequest,
-  recordingName: string | undefined,
+  { number, entry, recordingName }: NumberedRecording,
+  showRecordingName: boolean,
 ): string => {
   const url = entry.request?.url ?? "?";
   const requestBody = entry.request?.postData?.text;
   const operation = getGraphQLOperationNames(url, requestBody);
   const content = entry.response?.content;
+  const responseText = getResponseText(entry);
   const parts = [
-    `#${entry._order ?? "?"}`,
-    ...(recordingName != null ? [`(${recordingName})`] : []),
+    `#${number}`,
+    ...(showRecordingName ? [`(${recordingName})`] : []),
     `@${entry.startedDateTime?.slice(11, 23) ?? "?"}`,
     entry.request?.method ?? "?",
     url,
@@ -128,48 +112,98 @@ const formatRecordedRequest = (
       ? [`patched=${entry._meticulousNetworkPatched}`]
       : []),
     ...(requestBody ? [`req=${preview(requestBody)}`] : []),
-    ...(content?.text && content.encoding !== "base64"
-      ? [`res=${preview(content.text)}`]
-      : []),
+    ...(responseText != null ? [`res=${preview(responseText)}`] : []),
+    ...(hasCutBody(entry) ? [`full=${number}.txt`] : []),
   ];
   return parts.join(" ");
 };
 
+/** Full bodies of the requests whose request or response body is cut in the index. */
+const collectFullBodies = (
+  recordings: NumberedRecording[],
+): Array<{ fileName: string; content: string }> =>
+  recordings
+    .filter(({ entry }) => hasCutBody(entry))
+    .map(({ number, entry }) => ({
+      fileName: `${number}.txt`,
+      content: [
+        `#${number} ${entry.request?.method ?? "?"} ${entry.request?.url ?? "?"} -> ${entry.response?.status ?? "?"}`,
+        "",
+        "== Request body",
+        formatFullBody(entry.request?.postData?.text),
+        "",
+        "== Response body",
+        formatFullBody(getResponseText(entry)),
+        "",
+      ].join("\n"),
+    }));
+
+const hasCutBody = (entry: RecordedRequest): boolean =>
+  isCut(entry.request?.postData?.text) || isCut(getResponseText(entry));
+
+const isCut = (body: string | undefined): boolean =>
+  body != null &&
+  (body.length > BODY_PREVIEW_SCAN_LENGTH ||
+    toSingleLine(body).length > MAX_BODY_PREVIEW_LENGTH);
+
+const getResponseText = (entry: RecordedRequest): string | undefined => {
+  const content = entry.response?.content;
+  return content?.text && content.encoding !== "base64"
+    ? content.text
+    : undefined;
+};
+
+const formatFullBody = (body: string | undefined): string => {
+  if (body == null || body === "") {
+    return "(none)";
+  }
+  let formatted = body;
+  if (body.length <= MAX_PRETTY_PRINT_LENGTH) {
+    try {
+      formatted = JSON.stringify(JSON.parse(body), null, 2);
+    } catch {
+      // Not JSON: kept as recorded.
+    }
+  }
+  return formatted.length > MAX_FULL_BODY_LENGTH
+    ? `${formatted.slice(0, MAX_FULL_BODY_LENGTH)}\n... (cut: ${formatted.length} characters in total)`
+    : formatted;
+};
+
 /** Requests with the same method, full URL and request body. */
 const findRepeatedRequests = (
-  entries: RecordedRequest[],
-): Array<{ key: string; orders: Array<number | string> }> => {
-  const groups = new Map<
-    string,
-    { key: string; orders: Array<number | string> }
-  >();
-  for (const entry of entries) {
+  recordings: NumberedRecording[],
+): Array<{ key: string; numbers: number[] }> => {
+  const groups = new Map<string, { key: string; numbers: number[] }>();
+  for (const { number, entry } of recordings) {
     const method = entry.request?.method ?? "?";
     const url = entry.request?.url ?? "?";
     const requestBody = entry.request?.postData?.text ?? "";
     const identity = JSON.stringify([method, url, requestBody]);
     const group = groups.get(identity);
     if (group != null) {
-      group.orders.push(entry._order ?? "?");
+      group.numbers.push(number);
       continue;
     }
     const operation = getGraphQLOperationNames(url, requestBody);
     groups.set(identity, {
       key: `${method} ${url}${operation ? ` op=${operation}` : ""}`,
-      orders: [entry._order ?? "?"],
+      numbers: [number],
     });
   }
-  return [...groups.values()].filter(({ orders }) => orders.length > 1);
+  return [...groups.values()].filter(({ numbers }) => numbers.length > 1);
 };
 
 const preview = (body: string): string => {
-  // Only a prefix is collapsed, so a multi-MB body isn't scanned in full.
-  const singleLine = body
-    .slice(0, BODY_PREVIEW_SCAN_LENGTH)
-    .replace(/\s+/g, " ")
-    .replace(/\p{Cc}/gu, " ");
-  return singleLine.length > MAX_BODY_PREVIEW_LENGTH ||
-    body.length > BODY_PREVIEW_SCAN_LENGTH
+  const singleLine = toSingleLine(body);
+  return isCut(body)
     ? `${singleLine.slice(0, MAX_BODY_PREVIEW_LENGTH)}...`
     : singleLine;
 };
+
+// Only a prefix is collapsed, so a multi-MB body isn't scanned in full.
+const toSingleLine = (body: string): string =>
+  body
+    .slice(0, BODY_PREVIEW_SCAN_LENGTH)
+    .replace(/\s+/g, " ")
+    .replace(/\p{Cc}/gu, " ");

@@ -61,7 +61,7 @@ export const parsePrDiff = (diff: string): PrDiffFile[] => {
   return files.filter((f) => f.headPath != null || f.basePath != null);
 };
 
-const parseDiffPath = (path: string, prefix: string): string | null => {
+export const parseDiffPath = (path: string, prefix: string): string | null => {
   const trimmed = path.split("\t")[0].trim();
   if (trimmed === "/dev/null") {
     return null;

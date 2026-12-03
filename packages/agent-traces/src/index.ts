@@ -3,6 +3,8 @@ export * from "./types/constants";
 export * from "./types/ingest-api.types";
 export * from "./types/raw-envelope.types";
 export * from "./types/summary.types";
+export * from "./atif/loaded-skills";
+export * from "./atif/loaded-skills.types";
 export * from "./atif/step-token-breakdown";
 export * from "./atif/tool-result-duration";
 export * from "./atif/walk-trajectories";
@@ -64,6 +66,18 @@ export type { CursorSubagentSource } from "./cursor/convert/convert-cursor-subag
 export { parseCursorHookEvents } from "./cursor/events/parse-cursor-hook-events";
 export { stripCursorToolOutputs } from "./cursor/strip-cursor-tool-outputs";
 export { parseCursorTranscript } from "./cursor/transcript/parse-cursor-transcript";
+
+export { buildAntigravityPayload } from "./antigravity/build-antigravity-payload";
+export {
+  ANTIGRAVITY_CONVERSATION_SUMMARIES_FILE,
+  antigravitySubagentDescriptorPath,
+  antigravityTranscriptPath,
+} from "./antigravity/antigravity-paths";
+export type {
+  AntigravityConversationSummary,
+  AntigravityPayloadFiles,
+} from "./antigravity/antigravity.types";
+export { stripAntigravityToolOutputs } from "./antigravity/strip-antigravity-tool-outputs";
 
 export {
   collectDevinMetadata,

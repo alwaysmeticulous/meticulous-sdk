@@ -1,5 +1,16 @@
 # @alwaysmeticulous/record
 
+## 3.16.0
+
+### Patch Changes
+
+- [#19566](https://github.com/alwaysmeticulous/meticulous/pull/19566) [`3eec41b`](https://github.com/alwaysmeticulous/meticulous/commit/3eec41be9f77f645ed4ed0332254217cd210dc43) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Upgrade to puppeteer-core 25.18.1 and `@puppeteer/browsers` 3.2.7, so local replays and recordings
+  download Chrome for Testing 157.0.8103.78 (was 156.0.8078.47), matching cloud replays.
+- Updated dependencies [[`83a6095`](https://github.com/alwaysmeticulous/meticulous/commit/83a60955f076ee766901a221c47a230f2a87aa5d), [`3a948ee`](https://github.com/alwaysmeticulous/meticulous/commit/3a948eee2284b2a3c458a47e38480791abce218e), [`ade2be9`](https://github.com/alwaysmeticulous/meticulous/commit/ade2be9591a4c9ef79e0a45c60c7f0a397ac649a), [`3eec41b`](https://github.com/alwaysmeticulous/meticulous/commit/3eec41be9f77f645ed4ed0332254217cd210dc43), [`c560b8d`](https://github.com/alwaysmeticulous/meticulous/commit/c560b8d7813b9f6ece919203c2788d6b5cdb250f), [`fb8cdd8`](https://github.com/alwaysmeticulous/meticulous/commit/fb8cdd8e73458ef3e8425fe51834401d7244fb5a), [`d53d432`](https://github.com/alwaysmeticulous/meticulous/commit/d53d4323e041ce295f39ae155d22e3f203839e7e), [`7c892ee`](https://github.com/alwaysmeticulous/meticulous/commit/7c892ee19bb9a0eaea997afcf15a4230f7b93e48)]:
+  - @alwaysmeticulous/api@3.16.0
+  - @alwaysmeticulous/common@3.16.0
+  - @alwaysmeticulous/browser-installer@3.16.0
+
 ## 3.13.0
 
 ### Patch Changes

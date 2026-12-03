@@ -27,8 +27,12 @@ Given a replay diff ID or replay ID(s), this package:
      - VT progression (virtual time values for diffing)
      - Logs index (one-line-per-entry log summary)
      - Screenshot timeline context (events surrounding each screenshot)
-     - Errors diffs (errors only one replay hit) and coverage diffs (head vs base JS coverage)
-     - Session summaries, assets diffs
+     - Errors diffs (errors only one replay hit) and coverage diffs (head vs base JS coverage,
+       plus the PR diff with each changed line marked as run or not)
+     - Head-vs-base comparisons (diffs of the filtered logs, network log and events index that
+       ignore per-replay noise, and the replay settings and feature-flag overrides that differ)
+     - Session summaries, session request indexes with full bodies of long requests, assets diffs
+     - The targeted screenshot's head and base images
      - Formatted assets (pretty-printed JS/CSS)
      - Screenshot DOM snapshots (per-screenshot `<name>.html` files extracted from
        `<name>.metadata.json`, written alongside each replay's `screenshots/` directory)
@@ -37,9 +41,11 @@ Given a replay diff ID or replay ID(s), this package:
        `.full.diff` files with full-file context, and a per-pair `.summary.txt`. The diffs
        are identical to those shown in the Meticulous product. Only generated on the
        `replay-diff` path.)
-     - PR diff (source code changes between base and head commits)
+     - PR diff (source code changes between base and head commits; generated and very large
+       files are moved to `pr-diff.omitted.txt`)
    - **Context JSON** -- Machine-readable metadata with all IDs, paths, file sizes, screenshot
-     map, and replay comparison stats.
+     map of the relevant screenshots (all of them are in `screenshot-map.tsv`), and replay and
+     head-vs-base comparison stats.
 
 ## Overlay templates
 

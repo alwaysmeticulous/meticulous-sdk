@@ -9,6 +9,7 @@ import {
 import { classifyUserMessage } from "./classify-user-message";
 import type { CodexEntryBody } from "./codex-entry.types";
 import { contentToText, IMAGE_PLACEHOLDER } from "./content-to-text";
+import { parseSkillMessage } from "./parse-skill-message";
 
 /** Converts one `response_item` payload; unknown item types yield nothing. */
 export const parseResponseItem = (
@@ -106,8 +107,10 @@ const parseMessage = (item: JsonRecord): CodexEntryBody[] => {
       return [{ kind: "user", text, originKind: null }];
     case "injected":
       return [{ kind: "user", text, originKind: classified.originKind }];
-    case "context":
-      return [];
+    case "context": {
+      const skill = parseSkillMessage(text);
+      return skill ? [{ kind: "skill", ...skill }] : [];
+    }
   }
 };
 

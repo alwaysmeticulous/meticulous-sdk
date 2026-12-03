@@ -15,6 +15,7 @@ const user = (text: string): CursorTranscriptEntry => ({
   kind: "user",
   text,
   timestamp: null,
+  attachedSkills: [],
 });
 const assistant = (
   text: string,

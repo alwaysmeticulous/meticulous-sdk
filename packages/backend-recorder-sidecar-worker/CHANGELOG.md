@@ -1,5 +1,12 @@
 # @alwaysmeticulous/backend-recorder-sidecar-worker
 
+## 3.16.0
+
+### Patch Changes
+
+- Updated dependencies [[`25898e0`](https://github.com/alwaysmeticulous/meticulous/commit/25898e0a3d0fba2eda6911bc540b5db68e77cc74)]:
+  - @alwaysmeticulous/backend-recorder-workerd@3.16.0
+
 ## 3.12.0
 
 ### Patch Changes

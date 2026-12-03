@@ -1,5 +1,17 @@
 # @alwaysmeticulous/common
 
+## 3.16.0
+
+### Minor Changes
+
+- [#20096](https://github.com/alwaysmeticulous/meticulous/pull/20096) [`3a948ee`](https://github.com/alwaysmeticulous/meticulous/commit/3a948eee2284b2a3c458a47e38480791abce218e) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Honour a request `timeout` longer than 5 minutes. Undici's default headers and body timeouts used to fail such requests after 5 minutes with `fetch failed`, and the client then retried them.
+
+- [#20134](https://github.com/alwaysmeticulous/meticulous/pull/20134) [`d53d432`](https://github.com/alwaysmeticulous/meticulous/commit/d53d4323e041ce295f39ae155d22e3f203839e7e) Thanks [@narobertson42](https://github.com/narobertson42)! - Add the `tar.zst` deployment archive type and teach the archive readers to decompress it. Nothing uploads `tar.zst` yet.
+
+### Patch Changes
+
+- [#20139](https://github.com/alwaysmeticulous/meticulous/pull/20139) [`7c892ee`](https://github.com/alwaysmeticulous/meticulous/commit/7c892ee19bb9a0eaea997afcf15a4230f7b93e48) Thanks [@narobertson42](https://github.com/narobertson42)! - Add `ZstdFirstFrameFilter`, which keeps only the first zstd frame of a compressor's output and checks that anything after it is an empty frame.
+
 ## 3.12.0
 
 ### Minor Changes

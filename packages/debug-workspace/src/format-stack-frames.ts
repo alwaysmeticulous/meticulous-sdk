@@ -8,9 +8,9 @@ interface StackFrame {
 }
 
 /**
- * The first frames of a timeline error entry's stack: its `mappedStack`, or
- * its raw `nativeStack` when it was never source-mapped (unhandled promise
- * rejections never are).
+ * The first frames of a timeline error or `console.error` entry's stack: its
+ * `mappedStack`, or its raw `nativeStack` when none of its frames resolved
+ * (or the replay predates mapping that kind of entry).
  */
 export const formatErrorStackFrames = (
   data: Record<string, unknown>,

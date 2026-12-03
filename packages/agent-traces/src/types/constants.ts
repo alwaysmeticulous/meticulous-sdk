@@ -6,6 +6,7 @@ export const AGENT_TRACE_AGENTS = [
   "opencode",
   "codex",
   "cursor",
+  "antigravity",
   "other",
 ] as const;
 

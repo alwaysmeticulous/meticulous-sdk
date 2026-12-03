@@ -2,14 +2,26 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import chalk from "chalk";
 import { DEBUG_DATA_DIRECTORY } from "./debug-constants";
-import type { PositionedTimelineEntry, TimelineEntry } from "./debug.types";
-import { formatPollyReplayDetail } from "./format-polly-replay";
-import { formatSimulatedUserEvent } from "./format-simulated-user-event";
-import { formatErrorStackFrames } from "./format-stack-frames";
+import type {
+  FormatDetail,
+  PositionedTimelineEntry,
+  TimelineEntry,
+} from "./debug.types";
 import {
-  screenshotIdentifierToBaseName,
-  type ScreenshotIdentifier,
-} from "./screenshot-identifier";
+  createDetailFormatter,
+  formatNetworkEntry,
+  formatTimelineEntry,
+  formatVt,
+  getScreenshotIdentifierString,
+  getUnmatchedRequest,
+  toSingleTextLine,
+  truncate,
+} from "./format-timeline-entry";
+import {
+  createSessionRecordingsLoader,
+  describeRecordedEndpoint,
+  type SessionRecordings,
+} from "./session-recordings";
 import {
   discoverReplayDirs,
   inVirtualTimeOrder,
@@ -44,6 +56,7 @@ export const generateDebugDerivedFiles = (workspaceDir: string): void => {
   }
 
   console.log(chalk.cyan("  Generating debug derived files..."));
+  const loadSessionRecordings = createSessionRecordingsLoader(debugDataDir);
 
   for (const replayDir of replayDirs) {
     const timelineEntries = readReplayTimeline(replayDir.path);
@@ -54,9 +67,22 @@ export const generateDebugDerivedFiles = (workspaceDir: string): void => {
       // in the order its entries were reported line up, but numbered by
       // position in the file, like stored indices and `timeline.ndjson`.
       const entries = inVirtualTimeOrder(timelineEntries);
-      generateEventsIndex(debugDataDir, replayDir, entries);
-      generateNetworkLog(debugDataDir, replayDir, entries);
-      generateScreenshotTimelineContext(debugDataDir, replayDir, entries);
+      const recordings = loadSessionRecordings(replayDir.path);
+      const formatDetail = createDetailFormatter(recordings);
+      generateEventsIndex(debugDataDir, replayDir, entries, formatDetail);
+      generateNetworkLog(
+        debugDataDir,
+        replayDir,
+        entries,
+        recordings,
+        formatDetail,
+      );
+      generateScreenshotTimelineContext(
+        debugDataDir,
+        replayDir,
+        entries,
+        formatDetail,
+      );
     }
 
     generateVtProgression(debugDataDir, replayDir);
@@ -83,9 +109,10 @@ const generateEventsIndex = (
   debugDataDir: string,
   replayDir: ReplayDir,
   entries: PositionedTimelineEntry[],
+  formatDetail: FormatDetail,
 ): void => {
   const lines = entries.map(({ entry, fileIndex }) =>
-    formatTimelineEntry(entry, fileIndex),
+    formatTimelineEntry(entry, fileIndex, formatDetail),
   );
 
   const outDir = join(debugDataDir, "events-index");
@@ -101,10 +128,18 @@ const generateNetworkLog = (
   debugDataDir: string,
   replayDir: ReplayDir,
   entries: PositionedTimelineEntry[],
+  recordings: SessionRecordings | null,
+  formatDetail: FormatDetail,
 ): void => {
   const lines = entries
     .filter(({ entry }) => NETWORK_KINDS.has(entry.kind))
-    .map(({ entry, fileIndex }) => formatNetworkEntry(entry, fileIndex));
+    .map(({ entry, fileIndex }) => {
+      const line = formatNetworkEntry(entry, fileIndex, formatDetail);
+      const unmatched = getUnmatchedRequest(entry);
+      return unmatched != null && recordings != null
+        ? `${line} ${describeRecordedEndpoint(recordings, unmatched.method, unmatched.url)}`
+        : line;
+    });
 
   if (lines.length === 0) {
     return;
@@ -222,6 +257,7 @@ const generateScreenshotTimelineContext = (
   debugDataDir: string,
   replayDir: ReplayDir,
   entries: PositionedTimelineEntry[],
+  formatDetail: FormatDetail,
 ): void => {
   const screenshotPositions = entries.flatMap(({ entry }, position) =>
     entry.kind === "screenshot" ? [position] : [],
@@ -255,7 +291,9 @@ const generateScreenshotTimelineContext = (
 
     for (const { entry, fileIndex } of surrounding) {
       const prefix = fileIndex === screenshotFileIndex ? ">>>" : "   ";
-      lines.push(`${prefix} ${formatTimelineEntry(entry, fileIndex)}`);
+      lines.push(
+        `${prefix} ${formatTimelineEntry(entry, fileIndex, formatDetail)}`,
+      );
     }
 
     const filename = identifier
@@ -264,188 +302,4 @@ const generateScreenshotTimelineContext = (
 
     writeFileSync(join(outDir, filename), lines.join("\n") + "\n", "utf-8");
   }
-};
-
-const formatVt = (entry: TimelineEntry): string => {
-  const vts = entry.virtualTimeStart;
-  const vte = entry.virtualTimeEnd;
-  if (vts == null && vte == null) {
-    return "?";
-  }
-  if (vts === vte || vte == null) {
-    return `${vts}`;
-  }
-  if (vts == null) {
-    return `?-${vte}`;
-  }
-  return `${vts}-${vte}`;
-};
-
-const truncate = (s: string, maxLen: number): string =>
-  s.length > maxLen ? s.slice(0, maxLen) + "..." : s;
-
-// One line per event, so a multi-line message (e.g. an error's) stays
-// greppable, and no control characters, which make grep treat the file as
-// binary.
-const toSingleTextLine = (s: string): string =>
-  s.replace(/\s*\n\s*/g, " ").replace(/\p{Cc}/gu, " ");
-
-const formatTimelineEntry = (
-  entry: TimelineEntry,
-  fileIndex: number,
-): string => {
-  const vt = formatVt(entry);
-  const base = `[${fileIndex}] vt=${vt} kind=${entry.kind}`;
-  const detail = toSingleTextLine(getKindSpecificDetail(entry));
-  return detail ? `${base} ${detail}` : base;
-};
-
-const getKindSpecificDetail = (entry: TimelineEntry): string => {
-  const data = entry.data ?? {};
-
-  switch (entry.kind) {
-    case "screenshot":
-      return `id=${formatScreenshotIdentifier(data.identifier)}`;
-
-    case "pollyReplay":
-      return formatPollyReplayDetail(data);
-
-    case "passedThroughNetworkRequest": {
-      const req = (data.request as Record<string, unknown>) ?? {};
-      return `${req.method ?? "?"} ${String(req.url ?? "?")} (passed-through)`;
-    }
-
-    case "assetLoadNetworkRequest": {
-      const req = (data.request as Record<string, unknown>) ?? {};
-      const resp = (data.response as Record<string, unknown>) ?? {};
-      const status = resp.statusCode ?? "?";
-      return `${req.method ?? "?"} ${String(req.url ?? "?")} -> ${status} (asset)`;
-    }
-
-    case "customResponseOverrideNetworkRequest": {
-      const req = (data.request as Record<string, unknown>) ?? {};
-      return `${req.method ?? "?"} ${String(req.url ?? "?")} (custom-override)`;
-    }
-
-    case "consoleMessage": {
-      const type = data.type ?? "?";
-      const msg = truncate(String(data.message ?? ""), 150);
-      return `type=${type} msg=${msg}`;
-    }
-
-    case "urlChange":
-    case "fullPageNavigation":
-      return `url=${truncate(String(data.url ?? "?"), 120)}`;
-
-    case "initialNavigation": {
-      const url = truncate(String(data.url ?? "?"), 120);
-      const status = data.status ?? "?";
-      return `url=${url} -> ${status}`;
-    }
-
-    case "jsReplay": {
-      const event = data.event ?? "?";
-      return event === "simulate"
-        ? formatSimulatedUserEvent(data)
-        : `event=${event}`;
-    }
-
-    case "fatalError":
-    case "assertionError":
-    case "error": {
-      const msg = truncate(String(data.message ?? data.type ?? ""), 150);
-      const [topFrame] = formatErrorStackFrames(data, 1);
-      return topFrame ? `${msg} ${topFrame}` : msg;
-    }
-
-    case "timeoutError": {
-      const waitedFor = data.waitedFor ?? "?";
-      const timeout = data.timeoutInMs ?? "?";
-      return `waitedFor=${waitedFor} timeout=${timeout}ms`;
-    }
-
-    case "webSocket": {
-      const event = data.event ?? "?";
-      const url = data.url ? truncate(String(data.url), 80) : "";
-      return `${event}${url ? ` url=${url}` : ""}`;
-    }
-
-    case "eventSource": {
-      const event = data.event ?? "?";
-      const url = data.url ? truncate(String(data.url), 80) : "";
-      return `${event}${url ? ` url=${url}` : ""}`;
-    }
-
-    case "streamingFetch":
-    case "streamingXhr": {
-      const event = data.event ?? "?";
-      const url = data.url ? truncate(String(data.url), 80) : "";
-      const method = data.method ?? "";
-      return `${event} ${method} ${url}`.trim();
-    }
-
-    case "applicationStorageAccess": {
-      const storageType = data.storageType ?? "?";
-      const key = truncate(String(data.key ?? "?"), 60);
-      return `${storageType} key=${key} found=${data.didFindValue}`;
-    }
-
-    case "applicationStorageWrite": {
-      const storageType = data.storageType ?? "?";
-      const key = truncate(String(data.key ?? "?"), 60);
-      return `${storageType} key=${key}`;
-    }
-
-    case "correctnessWarning":
-    case "potentialFlakinessWarning": {
-      const type = data.type ?? "?";
-      return `type=${type}`;
-    }
-
-    case "debugEvent": {
-      const type = data.type ?? "?";
-      return `type=${type}`;
-    }
-
-    case "timelineEntryLimitReached": {
-      const entryKind = data.entryKind ?? "?";
-      const limit = data.limit ?? "?";
-      return `entryKind=${entryKind} limit=${limit}`;
-    }
-
-    default:
-      return "";
-  }
-};
-
-const formatNetworkEntry = (
-  entry: TimelineEntry,
-  fileIndex: number,
-): string => {
-  const vt = formatVt(entry);
-  const base = `[${fileIndex}] vt=${vt}`;
-  return `${base} ${toSingleTextLine(getKindSpecificDetail(entry))}`;
-};
-
-const formatScreenshotIdentifier = (identifier: unknown): string => {
-  if (identifier == null) {
-    return "?";
-  }
-  if (typeof identifier === "string") {
-    return identifier;
-  }
-  if (typeof identifier === "object") {
-    return (
-      screenshotIdentifierToBaseName(identifier as ScreenshotIdentifier) ?? "?"
-    );
-  }
-  return String(identifier);
-};
-
-const getScreenshotIdentifierString = (entry: TimelineEntry): string | null => {
-  const id = entry.data?.identifier;
-  if (id == null) {
-    return null;
-  }
-  return formatScreenshotIdentifier(id);
 };
