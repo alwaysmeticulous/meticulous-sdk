@@ -1,5 +1,14 @@
 # @alwaysmeticulous/backend-recorder-launcher
 
+## 3.17.0
+
+### Patch Changes
+
+- Updated dependencies [[`9b6568d`](https://github.com/alwaysmeticulous/meticulous/commit/9b6568d3feea5e74bba372410665eb7c3356a65c), [`02d41c1`](https://github.com/alwaysmeticulous/meticulous/commit/02d41c1da022c14ca105160c806263577c91b8d4), [`62ebdfb`](https://github.com/alwaysmeticulous/meticulous/commit/62ebdfbd4c0b09b5c8e73c751931de4715da418c), [`06c1561`](https://github.com/alwaysmeticulous/meticulous/commit/06c15611e03fbff67705fc1fe39b69f553635c7e), [`138b98c`](https://github.com/alwaysmeticulous/meticulous/commit/138b98cc68746fb715ff39167b94728c40ef63b6)]:
+  - @alwaysmeticulous/common@3.17.0
+  - @alwaysmeticulous/downloading-helpers@3.17.0
+  - @alwaysmeticulous/sdk-bundles-api@3.17.0
+
 ## 3.16.0
 
 ### Patch Changes

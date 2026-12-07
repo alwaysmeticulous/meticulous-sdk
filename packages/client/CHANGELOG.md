@@ -1,5 +1,40 @@
 # @alwaysmeticulous/client
 
+## 3.17.0
+
+### Minor Changes
+
+- [#20115](https://github.com/alwaysmeticulous/meticulous/pull/20115) [`3132a40`](https://github.com/alwaysmeticulous/meticulous/commit/3132a4001527a5e1532ec55796bac74b2e91261d) Thanks [@dennysem](https://github.com/dennysem)! - `ci agent-test` can launch the full-stack Agent swarm with `--fullStackConfig` (inline YAML or JSON) or `--fullStackConfigFile`: the container's components, the services such as a database to start beside them, and how their outbound calls are handled. It needs `--localImageTag` or the `--deploymentId` of an uploaded container, and can't be combined with `--backendUrl`, `--enableLocalMocks` or `--previewUrlAgentSwarm`. Its runs are a third Agent swarm kind, `full-stack`, reported apart from the regular and preview URL runs: `agent agent-swarm-run` and `agent agent-swarm-run-case` take `--swarmKind full-stack`, and the client's `AgentSwarmRunKind` gains `"full-stack"`. The launch API's `container` and `deployment` app targets gain an optional `fullStack`, and a server that runs it answers with `swarmKind: "full-stack"`; the CLI warns when a server that predates full-stack runs launched a regular run instead. Older clients send no config, so their launches are unchanged; an older CLI reads a full-stack run as it reads a regular one, apart from the `swarmKind` it prints.
+
+- [#20736](https://github.com/alwaysmeticulous/meticulous/pull/20736) [`439430c`](https://github.com/alwaysmeticulous/meticulous/commit/439430cba36cdd176726ce12af73c04065148312) Thanks [@OCzarnecki](https://github.com/OCzarnecki)! - `ci agent-test` takes `--neverFallBackToLocalMocks`: every Agent swarm case stays on the live backend, so a case that gets blocked on it (for example by a backend setup issue) stays blocked instead of retrying against mocked API responses. Without it, the project's Agent swarm setting decides, as before. The launch API and `generateSessions` gain an optional `mockFallback` that overrides that setting for the launch; older clients don't send it, so their launches are unchanged.
+
+- [#20146](https://github.com/alwaysmeticulous/meticulous/pull/20146) [`d397920`](https://github.com/alwaysmeticulous/meticulous/commit/d39792068a6920317746a4797ab5a6fa87479f3d) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - A failed request's error no longer carries the request's headers and body in `config`, only its `url` and `method`, so logging the error can't print the API token.
+
+- [#20235](https://github.com/alwaysmeticulous/meticulous/pull/20235) [`acb8e32`](https://github.com/alwaysmeticulous/meticulous/commit/acb8e3266c49f4a69fcc894c786568d80a4d8444) Thanks [@Genora51](https://github.com/Genora51)! - Add `"donor-matched"` and `"donor-overlaid"` to `MatchIndexSummary["decision"]` so timeline summaries can distinguish requests answered or overlaid from another recorded session's response. Existing clients continue to ignore unknown decision strings cleanly.
+
+- [#20526](https://github.com/alwaysmeticulous/meticulous/pull/20526) [`36ebb8a`](https://github.com/alwaysmeticulous/meticulous/commit/36ebb8a38416f6d0708eb03e6f094ae82bf82109) Thanks [@calebgcc](https://github.com/calebgcc)! - `searchRecordedRequests` accepts optional `match: "endpoint"` and `operationName`, which also list recordings of the same endpoint or GraphQL operation whatever their body, after every exact and near match. Matches gain optional `matchTier`, `recordedAt` and `requestFeatures`. Callers that send neither field get the same results as before, and older backends ignore them.
+
+### Patch Changes
+
+- [#20181](https://github.com/alwaysmeticulous/meticulous/pull/20181) [`ca7628f`](https://github.com/alwaysmeticulous/meticulous/commit/ca7628f4da38c6f891551482ea1a226dc509d040) Thanks [@sesajad](https://github.com/sesajad)! - Allow TOTP reservation and cancellation requests to identify a single reservation within a run.
+
+- [#20324](https://github.com/alwaysmeticulous/meticulous/pull/20324) [`f521db9`](https://github.com/alwaysmeticulous/meticulous/commit/f521db925c822618b057dd90ca46f886bf6a02dc) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Add an optional `acceptedSeq` to `AgentSwarmMemoryProposedEdit`: the edit's position among every edit an Agent swarm run accepted.
+
+- [#20187](https://github.com/alwaysmeticulous/meticulous/pull/20187) [`b94f9bc`](https://github.com/alwaysmeticulous/meticulous/commit/b94f9bc8cd37422db7e4ca9e412b04cd98b82c44) Thanks [@linpengzhang](https://github.com/linpengzhang)! - Add an optional `includePreplanProgress` option to `getAgenticChangeAnalysis`, which asks for the new optional `preplanProgress` (`before_suite`, `suite` or `preplan_written`) on the `processing` variant of `GetAgenticChangeAnalysisResponse`.
+
+- [#20162](https://github.com/alwaysmeticulous/meticulous/pull/20162) [`ed57bf1`](https://github.com/alwaysmeticulous/meticulous/commit/ed57bf1f8d9073e1498615d57a9dfdf08062dca7) Thanks [@linpengzhang](https://github.com/linpengzhang)! - Add an optional `includePreplanRefreshStatus` option to `getAgenticChangeAnalysis`, which asks for the new optional `preplanRefreshRunning` on the `ready` variant of `GetAgenticChangeAnalysisResponse`.
+
+- [#20250](https://github.com/alwaysmeticulous/meticulous/pull/20250) [`6bb9766`](https://github.com/alwaysmeticulous/meticulous/commit/6bb97667179ed0140a856d42c1577bbf173665d4) Thanks [@sesajad](https://github.com/sesajad)! - Add optional case relevance to `AgenticRunProjectFilesCase` for relevance-normalized project-files usage feedback.
+
+- [#20592](https://github.com/alwaysmeticulous/meticulous/pull/20592) [`62ebdfb`](https://github.com/alwaysmeticulous/meticulous/commit/62ebdfbd4c0b09b5c8e73c751931de4715da418c) Thanks [@narobertson42](https://github.com/narobertson42)! - The published packages no longer include compiled tests, and the CLI no longer ships its source maps, which shrinks the CLI download by about a third.
+
+- [#20167](https://github.com/alwaysmeticulous/meticulous/pull/20167) [`138b98c`](https://github.com/alwaysmeticulous/meticulous/commit/138b98cc68746fb715ff39167b94728c40ef63b6) Thanks [@linpengzhang](https://github.com/linpengzhang)! - Download recorded session data zstd-compressed on Node 22.15 and later: about 40% fewer bytes than gzip and faster to decode. Older Node keeps requesting gzip. Adds `decompressZstd` to `@alwaysmeticulous/common`.
+
+- Updated dependencies [[`3132a40`](https://github.com/alwaysmeticulous/meticulous/commit/3132a4001527a5e1532ec55796bac74b2e91261d), [`cf377f3`](https://github.com/alwaysmeticulous/meticulous/commit/cf377f321e6450899784fbe443d233b547bd963c), [`9b6568d`](https://github.com/alwaysmeticulous/meticulous/commit/9b6568d3feea5e74bba372410665eb7c3356a65c), [`62ebdfb`](https://github.com/alwaysmeticulous/meticulous/commit/62ebdfbd4c0b09b5c8e73c751931de4715da418c), [`138b98c`](https://github.com/alwaysmeticulous/meticulous/commit/138b98cc68746fb715ff39167b94728c40ef63b6)]:
+  - @alwaysmeticulous/api@3.17.0
+  - @alwaysmeticulous/common@3.17.0
+  - @alwaysmeticulous/agent-traces@3.17.0
+
 ## 3.16.0
 
 ### Patch Changes

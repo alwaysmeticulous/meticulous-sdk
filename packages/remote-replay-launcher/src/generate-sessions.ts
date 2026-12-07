@@ -1,4 +1,5 @@
 import { readFile } from "fs/promises";
+import type { FullStackConfig } from "@alwaysmeticulous/api";
 import type {
   AgenticAppTarget,
   AgenticLiveBackend,
@@ -28,6 +29,11 @@ export interface GenerateSessionsOptions extends ProjectIdentifier {
   egressRules?: AgentSwarmEgressRule[] | undefined;
   /** Overrides the project's Agent swarm host-rewrite regex for this launch. */
   hostRewriteRegex?: string | undefined;
+  /**
+   * Whether a case blocked on the live backend may retry with mocked API
+   * responses. The project's setting when absent.
+   */
+  mockFallback?: boolean | undefined;
   apiToken: string | null | undefined;
   localImageTag?: string | undefined;
   assetsDirectory?: string | undefined;
@@ -78,6 +84,13 @@ export interface GenerateSessionsOptions extends ProjectIdentifier {
    * Container targets require backend proxyPaths. Defaults to 8000.
    */
   appPort?: number | undefined;
+  /**
+   * Run full-stack: the databases and services the config declares start
+   * beside the container, and its outbound calls are intercepted. Needs a
+   * container (`localImageTag`, or a container `deploymentId`), and can't be
+   * combined with `backend` or `enableLocalMocks`.
+   */
+  fullStack?: FullStackConfig | undefined;
 }
 
 export interface GenerateSessionsResult {
@@ -87,7 +100,10 @@ export interface GenerateSessionsResult {
    */
   uploadId?: string;
   agenticRunId?: string | null;
-  /** The launched run's kind, when the backend reports it. */
+  /**
+   * The launched run's kind, when the backend reports it: `full-stack` once it
+   * accepted a `fullStack` config.
+   */
   swarmKind?: AgentSwarmRunKind;
   message?: string;
 }
@@ -113,6 +129,7 @@ export const generateSessions = async ({
   instructionsFile,
   egressRules,
   hostRewriteRegex,
+  mockFallback,
   enableLocalMocks,
   containerPort,
   containerEnv,
@@ -120,6 +137,7 @@ export const generateSessions = async ({
   backend,
   backendUrlEnvVariable,
   appPort,
+  fullStack,
   projectId,
 }: GenerateSessionsOptions): Promise<GenerateSessionsResult> => {
   const logger = initLogger();
@@ -155,6 +173,16 @@ export const generateSessions = async ({
   }
   if (appPort != null && localImageTag && !backend?.proxyPaths?.length) {
     throw new Error("appPort with a container requires backend proxy paths.");
+  }
+  if (fullStack != null && (assetsDirectory || previewUrl)) {
+    throw new Error(
+      "fullStack needs a container: localImageTag, or the deploymentId of an uploaded container.",
+    );
+  }
+  if (fullStack != null && (backend || enableLocalMocks)) {
+    throw new Error(
+      "fullStack cannot be combined with a backend or enableLocalMocks.",
+    );
   }
 
   // Before the build, so a commit missing from the checkout fails fast.
@@ -195,6 +223,7 @@ export const generateSessions = async ({
       type: "deployment",
       projectDeploymentId: deploymentId,
       ...(enableLocalMocks == null ? {} : { enableLocalMocks }),
+      ...(fullStack == null ? {} : { fullStack }),
     };
   } else if (localImageTag) {
     const uploadedContainer = await uploadBuild({
@@ -225,6 +254,7 @@ export const generateSessions = async ({
       containerPort,
       containerEnv,
       containerHealthCheckEndpoint,
+      ...(fullStack == null ? {} : { fullStack }),
     };
   } else {
     // The validation above guarantees exactly one target, so this is the
@@ -270,6 +300,7 @@ export const generateSessions = async ({
     ...(instructionsId ? { instructionsId } : {}),
     ...(egressRules ? { egressRules } : {}),
     ...(hostRewriteRegex == null ? {} : { hostRewriteRegex }),
+    ...(mockFallback == null ? {} : { mockFallback }),
     appTarget,
     ...(uploadedSource == null
       ? {}

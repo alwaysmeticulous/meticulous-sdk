@@ -1,7 +1,7 @@
 import type { Project } from "@alwaysmeticulous/api";
 import { isInteractiveContext } from "@alwaysmeticulous/client";
 import chalk from "chalk";
-import inquirer from "inquirer";
+import confirm from "@inquirer/confirm";
 import { CliUserError } from "../../utils/cli-user-error";
 import { GITHUB_ACTIONS_DOCS_URL } from "./docs-urls";
 import type { OnboardContextJson } from "./materialize-workspace";
@@ -84,14 +84,10 @@ export const confirmVcsLinkIfNeeded = async (options: {
     return;
   }
 
-  const { skipForNow } = await inquirer.prompt<{ skipForNow: boolean }>([
-    {
-      type: "confirm",
-      name: "skipForNow",
-      message: "Skip this for now and continue the install?",
-      default: true,
-    },
-  ]);
+  const skipForNow = await confirm({
+    message: "Skip this for now and continue the install?",
+    default: true,
+  });
 
   if (!skipForNow) {
     throw new CliUserError(

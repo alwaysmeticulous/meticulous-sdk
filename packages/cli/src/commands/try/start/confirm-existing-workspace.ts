@@ -1,6 +1,6 @@
 import { existsSync } from "fs";
 import chalk from "chalk";
-import inquirer from "inquirer";
+import confirm from "@inquirer/confirm";
 import { TRY_WORKDIR, absoluteTryPath } from "../shared/try-paths";
 
 export const hasExistingTryWorkspace = (repoRoot: string): boolean =>
@@ -21,15 +21,5 @@ export const confirmContinueWithExistingWorkspace =
         "  Answering no deletes it and starts from scratch in a new trial project.",
       ),
     );
-    const { continueExisting } = await inquirer.prompt<{
-      continueExisting: boolean;
-    }>([
-      {
-        type: "confirm",
-        name: "continueExisting",
-        message: "Continue using it?",
-        default: true,
-      },
-    ]);
-    return continueExisting;
+    return confirm({ message: "Continue using it?", default: true });
   };

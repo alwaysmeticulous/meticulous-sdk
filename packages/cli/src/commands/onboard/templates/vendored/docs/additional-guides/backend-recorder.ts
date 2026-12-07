@@ -1,4 +1,4 @@
-import { METICULOUS_BACKEND_SETUP_CALENDLY_LINK } from "src/lib/next/next.constants";
+import { METICULOUS_BACKEND_SETUP_CALENDLY_LINK } from "src/lib/app.constants";
 import {
   ADDITIONAL_GUIDES,
   NEXTJS_APP_ROUTER_ADDITIONAL_SETUP_URL,

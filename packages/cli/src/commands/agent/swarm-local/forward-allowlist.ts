@@ -38,6 +38,22 @@ export type HostLookup = (
 const IPV4_LOOPBACK: ForwardAddress = { address: "127.0.0.1", family: 4 };
 const IPV6_LOOPBACK: ForwardAddress = { address: "::1", family: 6 };
 
+/**
+ * Ports never forwarded whatever the flags, nor suggested for `--allowPort`:
+ * a browser that reaches one can run code on this machine, and the agent
+ * driving the cloud browser reads pages it doesn't control.
+ */
+const UNFORWARDABLE_PORTS = new Map<number, string>([
+  [2375, "the Docker Engine API port"],
+  [2376, "the Docker Engine API port"],
+  [9222, "Chrome's remote debugging port"],
+  [9229, "the Node.js inspector port"],
+]);
+
+/** What an unforwardable port is, e.g. "the Node.js inspector port", or undefined. */
+export const unforwardablePort = (port: number): string | undefined =>
+  UNFORWARDABLE_PORTS.get(port);
+
 export const createForwardAllowlist = ({
   appPort,
   allowPorts,
@@ -81,6 +97,13 @@ export const decideForwardTarget = async (
   lookup: HostLookup = defaultLookup,
 ): Promise<ForwardDecision> => {
   const normalized = normalizeHost(host);
+  const unforwardable = unforwardablePort(port);
+  if (unforwardable != null) {
+    return {
+      allowed: false,
+      reason: `${formatTarget(normalized, port)} is never forwarded: it's ${unforwardable}, which can run code on this machine`,
+    };
+  }
   const loopback = loopbackAddressesFor(normalized);
   if (loopback != null) {
     if (!allowlist.ports.has(port)) {

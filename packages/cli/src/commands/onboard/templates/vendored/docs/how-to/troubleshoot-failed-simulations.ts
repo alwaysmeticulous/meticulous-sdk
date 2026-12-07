@@ -1,7 +1,7 @@
 import {
   METICULOUS_SETUP_CALENDLY_LINK,
   METICULOUS_SUPPORT_EMAIL,
-} from "src/lib/next/next.constants";
+} from "src/lib/app.constants";
 import {
   ENSURE_RECORDER_CAPTURES_ALL_REQUESTS_URL,
   FIX_FALSE_POSITIVES_URL,

@@ -1,13 +1,16 @@
 {
   "name": "@alwaysmeticulous/cli",
-  "version": "3.16.0",
+  "version": "3.17.0",
   "description": "The Meticulous CLI",
   "license": "ISC",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
     "bin",
-    "dist"
+    "dist",
+    "!dist/**/*.map",
+    "!dist/**/__tests__",
+    "!dist/**/*.spec.*"
   ],
   "bin": {
     "meticulous": "bin/meticulous"
@@ -47,17 +50,18 @@
     "@alwaysmeticulous/sdk-bundles-api": "workspace:*",
     "@alwaysmeticulous/sentry": "workspace:*",
     "@alwaysmeticulous/session-filters": "workspace:*",
+    "@inquirer/checkbox": "^4.3.2",
+    "@inquirer/confirm": "^5.1.21",
     "@inquirer/search": "^3.2.2",
+    "@inquirer/select": "^4.4.2",
     "@sentry/node": "^10.3.0",
     "chalk": "^4.1.2",
     "ci-info": "^4.0.0",
-    "inquirer": "^8.2.7",
     "parse-diff": "^0.11.1",
     "puppeteer-core": "25.18.1",
     "tar": "^7.5.22",
     "yaml": "^2.9.0",
     "yargs": "^17.5.1",
-    "@types/inquirer": "^8.2.12",
     "@types/ws": "^8.18.1",
     "@types/yargs": "^17.0.10",
     "ws": "^8.20.1",

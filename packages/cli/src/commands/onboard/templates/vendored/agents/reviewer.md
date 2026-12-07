@@ -570,7 +570,7 @@ For EACH candidate backend, gather:
 - Path and name; language/runtime (JS/TS Node vs other; Node version if pinned).
 - Entry point and start command (e.g. `next start`, `node dist/main.js`).
 - Whether server code is **bundled** (Next.js webpack/Turbopack build, `output:
-"standalone"`, a server webpack/esbuild config) or runs from **plain node_modules**
+  "standalone"`, a server webpack/esbuild config) or runs from **plain node_modules**
   (tsc + node, ts-node, nest build), and whether unbundled server code runs as CommonJS or
   as ES modules (`"type": "module"`). Together these decide whether ioredis and pg need
   manual wrapping instead of automatic require-hook instrumentation (Prisma and postgres.js

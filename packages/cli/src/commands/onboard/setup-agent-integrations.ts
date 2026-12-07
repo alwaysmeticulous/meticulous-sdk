@@ -4,7 +4,7 @@ import { tmpdir } from "os";
 import { delimiter, join } from "path";
 import { isInteractiveContext } from "@alwaysmeticulous/client";
 import chalk from "chalk";
-import inquirer from "inquirer";
+import confirm from "@inquirer/confirm";
 import { CliUserError } from "../../utils/cli-user-error";
 import { mergeCodexMcp } from "./codex-mcp";
 import { AGENTS_SETUP_DOCS_URL } from "./docs-urls";
@@ -96,16 +96,10 @@ export const confirmSkillsInstall = async (): Promise<boolean> => {
     ),
   );
 
-  const { installSkills: shouldInstallSkills } = await inquirer.prompt<{
-    installSkills: boolean;
-  }>([
-    {
-      type: "confirm",
-      name: "installSkills",
-      message: "Download Meticulous skills into this repository?",
-      default: true,
-    },
-  ]);
+  const shouldInstallSkills = await confirm({
+    message: "Download Meticulous skills into this repository?",
+    default: true,
+  });
   console.log("");
   return shouldInstallSkills;
 };

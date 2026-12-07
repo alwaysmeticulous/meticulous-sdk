@@ -30,7 +30,7 @@
   ],
   "docDirs": ["recorder-snippets"],
   "importFiles": [
-    "src/lib/next/next.constants.ts",
+    "src/lib/app.constants.ts",
     "src/lib/utils/internal-urls/docs-urls.utils.ts"
   ]
 }

@@ -1,7 +1,7 @@
 import { execSync, spawnSync } from "child_process";
 import { existsSync } from "fs";
 import chalk from "chalk";
-import inquirer from "inquirer";
+import select from "@inquirer/select";
 import { METICULOUS_APP_URL } from "./build-context";
 import {
   GITHUB_ACTIONS_DOCS_URL,
@@ -156,17 +156,11 @@ export const promptForTool = async (): Promise<OnboardTool | null> => {
     };
   });
 
-  const { tool } = await inquirer.prompt<{ tool: LaunchableAgent }>([
-    {
-      type: "list",
-      name: "tool",
-      message:
-        "Which tool should apply the Meticulous install? (15–30 min run)",
-      choices,
-      default: installed[0] ?? "claude",
-    },
-  ]);
-  return tool;
+  return select<LaunchableAgent>({
+    message: "Which tool should apply the Meticulous install? (15–30 min run)",
+    choices,
+    default: installed[0] ?? "claude",
+  });
 };
 
 /**

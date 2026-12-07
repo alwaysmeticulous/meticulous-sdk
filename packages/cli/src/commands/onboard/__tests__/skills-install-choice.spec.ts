@@ -11,8 +11,8 @@ vi.mock("@alwaysmeticulous/client", async (importOriginal) => ({
   isInteractiveContext: () => isInteractive(),
 }));
 
-vi.mock("inquirer", () => ({
-  default: { prompt: (...args: unknown[]) => promptForConfirmation(...args) },
+vi.mock("@inquirer/confirm", () => ({
+  default: (...args: unknown[]) => promptForConfirmation(...args),
 }));
 
 describe("confirmSkillsInstall", () => {
@@ -35,23 +35,21 @@ describe("confirmSkillsInstall", () => {
 
   it("explains the skills and links to the agent introduction", async () => {
     isInteractive.mockReturnValue(true);
-    promptForConfirmation.mockResolvedValue({ installSkills: true });
+    promptForConfirmation.mockResolvedValue(true);
 
     await expect(confirmSkillsInstall()).resolves.toBe(true);
 
     expect(log.mock.calls.flat().join("\n")).toContain(AGENTS_SETUP_DOCS_URL);
-    expect(promptForConfirmation).toHaveBeenCalledWith([
+    expect(promptForConfirmation).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: "confirm",
-        name: "installSkills",
         default: true,
       }),
-    ]);
+    );
   });
 
   it("returns false when the user declines", async () => {
     isInteractive.mockReturnValue(true);
-    promptForConfirmation.mockResolvedValue({ installSkills: false });
+    promptForConfirmation.mockResolvedValue(false);
 
     await expect(confirmSkillsInstall()).resolves.toBe(false);
   });

@@ -1,5 +1,12 @@
 # @alwaysmeticulous/recorder-loader
 
+## 3.17.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @alwaysmeticulous/sdk-bundles-api@3.17.0
+
 ## 3.16.0
 
 ### Patch Changes

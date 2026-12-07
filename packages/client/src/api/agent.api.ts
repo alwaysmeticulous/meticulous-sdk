@@ -1214,7 +1214,12 @@ export interface NetworkEventDetails {
 }
 
 export interface MatchIndexSummary {
-  decision: "matched" | "partial-match" | "no-match";
+  decision:
+    | "matched"
+    | "donor-matched"
+    | "donor-overlaid"
+    | "partial-match"
+    | "no-match";
   tiers?: string[];
   reason?: string;
   detail?: string;

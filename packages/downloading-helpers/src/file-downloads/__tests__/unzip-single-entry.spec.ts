@@ -1,6 +1,7 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import {
+  unzipNamedEntry,
   unzipSingleEntry,
   unzipSingleEntryToJson,
   unzipSingleEntryToString,
@@ -179,5 +180,41 @@ describe("unzipSingleEntry", () => {
     const view = padded.subarray(32, 32 + bytes.byteLength);
 
     expect(await unzipSingleEntryToString(view, "a.txt")).toBe("payload");
+  });
+});
+
+describe("unzipNamedEntry", () => {
+  const makeBundle = () =>
+    makeZip((zip) => {
+      zip.file("first.metadata.json", '{"n":1}');
+      zip.file("second.metadata.json", '{"n":2}');
+    });
+
+  it("returns the named entry's bytes from a multi-entry archive", async () => {
+    const bytes = await makeBundle();
+
+    expect(
+      (
+        await unzipNamedEntry(bytes, "bundle.zip", "second.metadata.json")
+      )?.toString("utf-8"),
+    ).toBe('{"n":2}');
+  });
+
+  it("returns null when the archive has no such entry", async () => {
+    const bytes = await makeBundle();
+
+    expect(
+      await unzipNamedEntry(bytes, "bundle.zip", "missing.metadata.json"),
+    ).toBeNull();
+  });
+
+  it("enforces maxBytes on the named entry", async () => {
+    const bytes = await makeBundle();
+
+    await expect(
+      unzipNamedEntry(bytes, "bundle.zip", "first.metadata.json", {
+        maxBytes: 3,
+      }),
+    ).rejects.toThrow();
   });
 });

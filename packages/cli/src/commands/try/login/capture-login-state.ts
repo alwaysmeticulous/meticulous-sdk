@@ -1,3 +1,4 @@
+import { launchBrowserTiedToThisProcess } from "@alwaysmeticulous/common";
 import { ensureBrowser } from "@alwaysmeticulous/browser-installer";
 import type { Browser, Cookie } from "puppeteer-core";
 import { launch } from "puppeteer-core";
@@ -38,7 +39,7 @@ export const captureLoginState = async (options: {
   url: string;
   timeoutMs: number;
 }): Promise<{ state: StorageState; endedBy: LoginCaptureEnd }> => {
-  const browser = await launch({
+  const browser = await launchBrowserTiedToThisProcess(launch, {
     executablePath: await ensureBrowser(),
     headless: false,
     defaultViewport: null,

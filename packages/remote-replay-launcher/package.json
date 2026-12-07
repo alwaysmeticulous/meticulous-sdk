@@ -1,12 +1,14 @@
 {
   "name": "@alwaysmeticulous/remote-replay-launcher",
-  "version": "3.16.0",
+  "version": "3.17.0",
   "description": "Executes a remote replay on Meticulous' infrastructure",
   "license": "ISC",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "!dist/**/__tests__",
+    "!dist/**/*.spec.*"
   ],
   "scripts": {
     "clean": "rimraf dist tsconfig.tsbuildinfo",

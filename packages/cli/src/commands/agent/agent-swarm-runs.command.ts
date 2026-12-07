@@ -106,12 +106,10 @@ const handler = async ({
       { header: "prNumber", value: (run) => run.prNumber ?? "" },
       { header: "swarmKind", value: (run) => run.swarmKind ?? "" },
       ...(includeCounts
-        ? COUNT_COLUMNS.map(
-            (header): Column => ({
-              header,
-              value: (run) => run[header]?.toString() ?? "",
-            }),
-          )
+        ? COUNT_COLUMNS.map((header): Column => ({
+            header,
+            value: (run) => run[header]?.toString() ?? "",
+          }))
         : []),
     ];
 

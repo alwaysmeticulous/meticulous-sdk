@@ -1,12 +1,14 @@
 {
   "name": "@alwaysmeticulous/browser-installer",
-  "version": "3.16.0",
+  "version": "3.17.0",
   "description": "Installs the Chrome for Testing build that Meticulous runs replays and recordings in",
   "license": "ISC",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "!dist/**/__tests__",
+    "!dist/**/*.spec.*"
   ],
   "scripts": {
     "clean": "rimraf dist tsconfig.tsbuildinfo",

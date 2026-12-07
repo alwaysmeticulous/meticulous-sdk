@@ -1,6 +1,9 @@
 import type { ReplayableEvent } from "@alwaysmeticulous/api";
 import { ensureBrowser } from "@alwaysmeticulous/browser-installer";
-import { initLogger } from "@alwaysmeticulous/common";
+import {
+  initLogger,
+  launchBrowserTiedToThisProcess,
+} from "@alwaysmeticulous/common";
 import { startUIServer } from "@alwaysmeticulous/replay-debugger-ui";
 import { replayDebuggerUiDir } from "../bundled-assets";
 import type {
@@ -110,7 +113,7 @@ export const openStepThroughDebuggerUI = async ({
   const executablePath = await ensureBrowser();
   const uiServer = await startUIServer({ staticRoot: replayDebuggerUiDir });
 
-  const browser: Browser = await launch({
+  const browser: Browser = await launchBrowserTiedToThisProcess(launch, {
     executablePath,
     args: [`--window-size=600,1000`],
     headless: false,

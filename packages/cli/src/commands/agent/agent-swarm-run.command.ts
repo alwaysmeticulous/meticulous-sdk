@@ -1,6 +1,7 @@
 import {
   type AgentSwarmCaseCounts,
   type AgentSwarmCaseSummary,
+  type AgentSwarmRunKind,
   type AgentSwarmRunResponse,
   createClientWithOAuth,
   getAgentSwarmRun,
@@ -102,7 +103,7 @@ const logRunNotices = (
 ): void => {
   const { run } = result;
   logNotice(
-    `${run.swarmKind === "preview-url" ? "Preview URL Agent swarm" : "Agent swarm"} run ${run.swarmRunId}: ${run.status} (commit ${run.commitSha})${formatCounts(result.counts)}` +
+    `${AGENT_SWARM_KIND_NAMES[run.swarmKind ?? "regular"]} run ${run.swarmRunId}: ${run.status} (commit ${run.commitSha})${formatCounts(result.counts)}` +
       (result.supersededBySwarmRunId == null
         ? ""
         : ` — superseded by newer run ${result.supersededBySwarmRunId}`),
@@ -147,3 +148,9 @@ const formatCounts = (counts: AgentSwarmCaseCounts | undefined): string =>
 /** Keeps a free-text value on its own row and in its own column. */
 const toTsvCell = (value: string | undefined): string =>
   (value ?? "").replace(/\s+/g, " ").trim();
+
+const AGENT_SWARM_KIND_NAMES: Record<AgentSwarmRunKind, string> = {
+  regular: "Agent swarm",
+  "preview-url": "Preview URL Agent swarm",
+  "full-stack": "Full-stack Agent swarm",
+};

@@ -1,6 +1,6 @@
 import { isInteractiveContext } from "@alwaysmeticulous/client";
 import chalk from "chalk";
-import inquirer from "inquirer";
+import confirm from "@inquirer/confirm";
 import { CliUserError } from "../../utils/cli-user-error";
 import {
   unsupportedSsrWarningMessage,
@@ -83,17 +83,13 @@ export const assertSupportedSsr = async (options: {
     );
   }
 
-  const { proceed } = await inquirer.prompt<{ proceed: boolean }>([
-    {
-      type: "confirm",
-      name: "proceed",
-      message:
-        detection.framework === "nextjs-app"
-          ? `We think ${appLabel} uses Next.js App Router. Continue anyway?`
-          : `We think ${appLabel} is an unsupported SSR setup. Continue anyway?`,
-      default: false,
-    },
-  ]);
+  const proceed = await confirm({
+    message:
+      detection.framework === "nextjs-app"
+        ? `We think ${appLabel} uses Next.js App Router. Continue anyway?`
+        : `We think ${appLabel} is an unsupported SSR setup. Continue anyway?`,
+    default: false,
+  });
 
   if (!proceed) {
     throw new CliUserError(

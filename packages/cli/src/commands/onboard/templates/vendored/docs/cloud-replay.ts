@@ -8,7 +8,7 @@ import {
   METICULOUS_VERCEL_INTEGRATION_INSTALL_URL,
 } from "./constants";
 import { linkGitLabInstructions } from "./how-to/link-gitlab";
-import { METICULOUS_SUPPORT_EMAIL } from "src/lib/next/next.constants";
+import { METICULOUS_SUPPORT_EMAIL } from "src/lib/app.constants";
 
 export const document = `---
 {

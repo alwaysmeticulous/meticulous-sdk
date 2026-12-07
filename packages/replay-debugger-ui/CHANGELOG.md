@@ -1,5 +1,13 @@
 # @alwaysmeticulous/replay-debugger-ui
 
+## 3.17.0
+
+### Patch Changes
+
+- [#20585](https://github.com/alwaysmeticulous/meticulous/pull/20585) [`7ceaed1`](https://github.com/alwaysmeticulous/meticulous/commit/7ceaed182ae5961d1a39944e090236c436faad5f) Thanks [@narobertson42](https://github.com/narobertson42)! - The `replay --debugger` step-through UI is now built with Vite (React and Tailwind 4) into three static files (218 KB), replacing the Next.js static export (432 KB). It is served by Node's built-in `http` module on `127.0.0.1` instead of Express, which drops Express from the CLI bundle. The UI behaves the same; its violet accents follow Tailwind 4's palette.
+
+- [#20720](https://github.com/alwaysmeticulous/meticulous/pull/20720) [`367f619`](https://github.com/alwaysmeticulous/meticulous/commit/367f619f51d89fef67a554bf90c98d5d48f5a44b) Thanks [@Genora51](https://github.com/Genora51)! - Refresh `replay --debugger` with Meticulous’s dark theme, a compact event timeline, and a dedicated view for the next event’s JSON. Each row makes clear whether its action plays that event or pauses before it. The full debugger state remains available on demand.
+
 ## 3.1.0
 
 ### Patch Changes

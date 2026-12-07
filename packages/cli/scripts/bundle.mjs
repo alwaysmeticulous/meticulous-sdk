@@ -1,9 +1,10 @@
-import { cpSync, writeFileSync } from "node:fs";
+import { cpSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { builtinModules, createRequire } from "node:module";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { BUNDLED_ASSETS } from "./bundle-assets.mjs";
+import { findPublicDeclarations } from "./public-declarations.mjs";
 
 const require = createRequire(import.meta.url);
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -16,9 +17,16 @@ const result = await build({
   // Read by src/bundled-assets.ts to locate the assets copied below.
   define: { "process.env.METICULOUS_CLI_BUNDLED": '"true"' },
   format: "cjs",
+  // keepNames keeps function and class names in stack traces. Identifiers are
+  // not minified: that made startup slower, not faster, in our measurements.
   keepNames: true,
   legalComments: "external",
+  // Node prints the whole source line of an uncaught error to stderr, so keep
+  // minified lines short.
+  lineLimit: 1000,
   metafile: true,
+  minifySyntax: true,
+  minifyWhitespace: true,
   outdir: "dist",
   platform: "node",
   plugins: [
@@ -27,14 +35,21 @@ const result = await build({
       // entrypoints bundle more reliably for a CommonJS executable.
       name: "commonjs-entrypoints",
       setup(build) {
-        build.onResolve({ filter: /^yargs$/ }, () => ({
-          path: require.resolve("yargs"),
+        // Send every yargs import, including from dependencies, to the CLI's
+        // own CommonJS yargs so the bundle holds one copy. Newer yargs majors
+        // are ESM-only and rely on import.meta, which is empty in a CommonJS
+        // bundle.
+        build.onResolve({ filter: /^yargs(?:\/.*)?$/ }, ({ path }) => ({
+          path: require.resolve(path),
         }));
         build.onResolve({ filter: /^prettier$/ }, () => ({
           path: join(packageRoot, "scripts", "prettier-shim.ts"),
         }));
         build.onResolve({ filter: /^chromium-bidi(?:\/.*)?$/ }, () => ({
           path: join(packageRoot, "scripts", "chromium-bidi-shim.ts"),
+        }));
+        build.onResolve({ filter: /^pac-proxy-agent(?:\/.*)?$/ }, () => ({
+          path: join(packageRoot, "scripts", "pac-proxy-agent-shim.ts"),
         }));
         build.onResolve(
           { filter: /^puppeteer-core(?:\/.*)?$/ },
@@ -68,6 +83,9 @@ const optionalRuntimeImports = new Set([
   "bufferutil",
   "utf-8-validate",
   "./crypto/build/Release/sshcrypto.node",
+  // debug's colour detection; pnpm-workspace.yaml removes it with the
+  // `debug>supports-color` override and debug catches the failed require.
+  "supports-color",
 ]);
 const nodeBuiltins = new Set([
   ...builtinModules,
@@ -84,6 +102,21 @@ if (unresolvedImports.length > 0) {
   throw new Error(
     `CLI bundle has unresolved runtime imports:\n${unresolvedImports
       .map(({ path, kind }) => `  ${path} (${kind})`)
+      .join("\n")}`,
+  );
+}
+
+const yargsCopies = new Set(
+  Object.keys(result.metafile.inputs).flatMap((input) => {
+    const match = /^(.*\/node_modules\/yargs)\//.exec(input);
+    return match == null ? [] : [match[1]];
+  }),
+);
+
+if (yargsCopies.size > 1) {
+  throw new Error(
+    `CLI bundle includes more than one yargs:\n${[...yargsCopies]
+      .map((copy) => `  ${copy}`)
       .join("\n")}`,
   );
 }
@@ -113,12 +146,39 @@ if (privateInputs.length > 0) {
   );
 }
 
+// The pac-proxy-agent shim above is matched by import path, so the PAC chain
+// could return through another importer without this check.
+const pacInputs = Object.keys(result.metafile.inputs).filter((input) =>
+  /node_modules\/(?:pac-proxy-agent|pac-resolver|degenerator|@tootallnate\/quickjs-emscripten)\//.test(
+    input,
+  ),
+);
+if (pacInputs.length > 0) {
+  throw new Error(
+    `CLI bundle includes the PAC proxy chain:\n${pacInputs
+      .map((input) => `  ${input}`)
+      .join("\n")}`,
+  );
+}
+
 // bin/meticulous, CI configs and scripts run dist/main.js directly, so it stays
 // the CLI entrypoint; the code itself lives once, in the index bundle.
 writeFileSync(
   join(distDir, "main.js"),
   '"use strict";\nrequire("./index.js").main();\n',
 );
+
+// tsc emits a declaration for every source file, but the published types only
+// need those reachable from dist/index.d.ts; the code itself is in the bundle.
+// Runs before the assets are copied in, so it only removes tsc output. Maps are
+// left alone: package.json `files` already keeps them out of the package.
+const publicDeclarations = findPublicDeclarations(distDir);
+for (const entry of readdirSync(distDir, { recursive: true })) {
+  const path = join(distDir, entry);
+  if (entry.endsWith(".d.ts") && !publicDeclarations.has(path)) {
+    rmSync(path);
+  }
+}
 
 for (const { name, source } of BUNDLED_ASSETS) {
   cpSync(join(packageRoot, source), join(distDir, name), { recursive: true });

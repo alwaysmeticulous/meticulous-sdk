@@ -132,7 +132,7 @@ enabled for this run. When it does:
      `container-env`. Never bake real production secrets into the image.
    - If the app **connects eagerly at boot** (awaits a DB/Redis connection before
      listening), install a local stand-in in the image — e.g. `apt-get install
-redis-server` and a `CMD` that starts it and gates app start on `redis-cli ping`
+     redis-server` and a `CMD` that starts it and gates app start on `redis-cli ping`
      before `exec`ing the server. Session-scoped commands are answered by Meticulous
      mocks; background commands hit the empty local instance harmlessly.
 4. **Health check + port.** The container must respond 2xx on `GET /` (the default probe)

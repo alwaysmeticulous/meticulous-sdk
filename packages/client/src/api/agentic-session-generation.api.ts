@@ -1,6 +1,7 @@
 import type {
   FlagOverrideInjectionRecord,
   SessionRelevance,
+  FullStackConfig,
 } from "@alwaysmeticulous/api";
 import { getErrorCode } from "@alwaysmeticulous/common";
 import { isFetchError, maybeEnrichFetchError } from "../errors";
@@ -49,6 +50,13 @@ export interface AgenticContainerAppTarget {
   containerPort?: number | undefined;
   containerEnv?: ContainerEnvVariable[] | undefined;
   containerHealthCheckEndpoint?: string | undefined;
+  /**
+   * Run full-stack: the databases and services the config declares start
+   * beside the container, and its outbound calls are intercepted. Mutually
+   * exclusive with `backend`, `backendContainerDeploymentId` and
+   * `enableLocalMocks`.
+   */
+  fullStack?: FullStackConfig | undefined;
 }
 
 /** @deprecated Use AgenticLiveBackend. */
@@ -96,6 +104,11 @@ export interface AgenticDeploymentAppTarget {
   projectDeploymentId: string;
   /** Container deployments only. */
   enableLocalMocks?: boolean | undefined;
+  /**
+   * Container deployments only: run full-stack, as for
+   * `AgenticContainerAppTarget.fullStack`.
+   */
+  fullStack?: FullStackConfig | undefined;
 }
 
 /**
@@ -130,7 +143,7 @@ export interface AgentSwarmEgressRule {
  * that serves every path (an assets target whose staging backend proxies `/`)
  * and are configured, reported and superseded apart from regular runs.
  */
-export type AgentSwarmRunKind = "regular" | "preview-url";
+export type AgentSwarmRunKind = "regular" | "preview-url" | "full-stack";
 
 export interface CompleteAgenticSessionGenerationParams extends ProjectIdentifier {
   /** `regular` when absent. */
@@ -139,6 +152,12 @@ export interface CompleteAgenticSessionGenerationParams extends ProjectIdentifie
   egressRules?: AgentSwarmEgressRule[];
   /** Overrides the project's Agent swarm host-rewrite regex for this launch. */
   hostRewriteRegex?: string;
+  /**
+   * Whether a case blocked on the live backend (for example by a backend setup
+   * issue) may retry with mocked API responses. The project's setting when
+   * absent.
+   */
+  mockFallback?: boolean;
   commitSha: string;
   /** Server-minted id of instructions uploaded for this trigger, if any. */
   instructionsId?: string;
@@ -170,6 +189,11 @@ export interface CompleteAgenticSessionGenerationResponse {
    */
   swarmKind?: AgentSwarmRunKind;
   message?: string;
+  /**
+   * True when the backend accepted the app target's `fullStack` config. A
+   * backend that predates full-stack runs ignores the config and omits this.
+   */
+  fullStack?: boolean;
 }
 
 export const requestAgenticInstructionsUpload = async ({
@@ -194,49 +218,12 @@ export const completeAgenticSessionGeneration = async ({
 }: CompleteAgenticSessionGenerationParams & {
   client: MeticulousClient;
 }): Promise<CompleteAgenticSessionGenerationResponse> => {
-  try {
-    const { data } =
-      await client.post<CompleteAgenticSessionGenerationResponse>(
-        "agentic-session-generation/launch",
-        body,
-        projectIdQuery(projectId),
-      );
-    return data;
-  } catch (error) {
-    redactLaunchCredentials(error, body.appTarget);
-    throw error;
-  }
-};
-
-const redactLaunchCredentials = (
-  error: unknown,
-  appTarget: AgenticAppTarget | undefined,
-): void => {
-  const secrets =
-    appTarget?.type === "assets"
-      ? Object.values(appTarget.backend?.loginOptions ?? {}).filter(Boolean)
-      : [];
-  if (secrets.length === 0 || typeof error !== "object" || error === null) {
-    return;
-  }
-  const config = (error as { config?: { data?: unknown } }).config;
-  if (typeof config?.data === "string") {
-    let redacted = config.data;
-    for (const secret of secrets) {
-      redacted = redacted.split(secret).join("[REDACTED]");
-    }
-    config.data = redacted;
-  } else if (typeof config?.data === "object" && config.data !== null) {
-    const target = config.data as {
-      appTarget?: { backend?: { loginOptions?: Record<string, string> } };
-    };
-    const loginOptions = target.appTarget?.backend?.loginOptions;
-    if (loginOptions != null) {
-      for (const key of Object.keys(loginOptions)) {
-        loginOptions[key] = "[REDACTED]";
-      }
-    }
-  }
+  const { data } = await client.post<CompleteAgenticSessionGenerationResponse>(
+    "agentic-session-generation/launch",
+    body,
+    projectIdQuery(projectId),
+  );
+  return data;
 };
 
 export type AgenticRunResultCaseOutcome =
@@ -1763,7 +1750,7 @@ export interface AgentSwarmMemoryUse {
 }
 
 /** A change an agent proposed to a memory entry; consolidation decides whether it lands. */
-export type AgentSwarmMemoryProposedEdit =
+export type AgentSwarmMemoryProposedEdit = (
   | {
       op: "create";
       path: string;
@@ -1785,7 +1772,11 @@ export type AgentSwarmMemoryProposedEdit =
       edits: Array<{ oldText: string; newText: string }>;
       reason: string;
     }
-  | { op: "delete"; path: string; reason: string };
+  | { op: "delete"; path: string; reason: string }
+) & {
+  /** The edit's 0-based position among every edit the run accepted, across agents. */
+  acceptedSeq?: number | undefined;
+};
 
 /** Where an agent's memory report disagreed with what it read. */
 export interface AgentSwarmMemoryMismatch {
@@ -2213,6 +2204,8 @@ export interface AgenticRunProjectFilesRun {
 export interface AgenticRunProjectFilesCase {
   caseIndex: number;
   title: string;
+  /** Self-reported PR relevance; high and medium count as relevant in usage rollups. */
+  relevance?: AgenticRunCaseRelevance;
   outcome?: AgenticRunResultCaseOutcome;
   blockedBy?: AgenticRunBlockedBy;
   setupIssueCategory?: AgenticRunSetupIssueCategory;
@@ -2749,6 +2742,19 @@ export interface AgenticChangeAnalysisPreplanResult extends AgenticChangeAnalysi
   traceUrl?: string | null;
 }
 
+/**
+ * How far a running change analysis has got towards its preplan:
+ * - `before_suite`: the suite step has not started.
+ * - `suite`: the suite step started `suiteElapsedMs` ago.
+ * - `preplan_written`: the preplan, with or without a suite, was written
+ *   `writtenElapsedMs` ago; the analysis is ready once its other steps
+ *   finish.
+ */
+export type AgenticChangeAnalysisPreplanProgress =
+  | { phase: "before_suite" }
+  | { phase: "suite"; suiteElapsedMs: number }
+  | { phase: "preplan_written"; writtenElapsedMs: number };
+
 export type GetAgenticChangeAnalysisResponse =
   | {
       status: "ready";
@@ -2761,8 +2767,23 @@ export type GetAgenticChangeAnalysisResponse =
        * the analysis records no preplan step.
        */
       preplan: AgenticChangeAnalysisPreplanResult | null;
+      /**
+       * Whether a preplan refresh for the pair is running now. Only set when
+       * asked for with `includePreplanRefreshStatus` and the pair has a
+       * written preplan; unset too when the backend could not tell in time,
+       * or predates the field.
+       */
+      preplanRefreshRunning?: boolean;
     }
-  | { status: "processing" }
+  | {
+      status: "processing";
+      /**
+       * How far the pair has got towards its preplan. Only set when asked
+       * for with `includePreplanProgress`; unset too when the backend could
+       * not tell in time, or predates the field.
+       */
+      preplanProgress?: AgenticChangeAnalysisPreplanProgress;
+    }
   | {
       status: "unavailable";
       reason:
@@ -2782,15 +2803,29 @@ export const getAgenticChangeAnalysis = async ({
   client,
   projectId,
   signal,
+  includePreplanRefreshStatus,
+  includePreplanProgress,
 }: ProjectIdentifier & {
   client: MeticulousClient;
   /** Aborts the poll request (deadline or cancellation). */
   signal?: AbortSignal | undefined;
+  /** Asks for `preplanRefreshRunning`, which costs the backend a Temporal call. */
+  includePreplanRefreshStatus?: boolean | undefined;
+  /** Asks for `preplanProgress`, which costs the backend an S3 metadata read. */
+  includePreplanProgress?: boolean | undefined;
 }): Promise<GetAgenticChangeAnalysisResponse> => {
   const { data } = await client.get<GetAgenticChangeAnalysisResponse>(
     "agentic-session-generation/change-analysis",
     {
-      params: projectId ? { projectId } : {},
+      params: {
+        ...(projectId ? { projectId } : {}),
+        ...(includePreplanRefreshStatus === true
+          ? { includePreplanRefreshStatus: "true" }
+          : {}),
+        ...(includePreplanProgress === true
+          ? { includePreplanProgress: "true" }
+          : {}),
+      },
       signal,
     },
   );
@@ -2848,6 +2883,8 @@ export const isAgenticRunCancelled = async ({
 export interface ReserveAgenticTotpSlotParams extends ProjectIdentifier {
   /** The agentic run whose workflow token is making the reservation. */
   agenticRunId: string;
+  /** Optional UUID identifying one generation, reused across polls and cancellation. */
+  reservationId?: string;
   /**
    * Which MFA submission this reservation is for, starting at 1. Later
    * attempts queue ahead of first attempts, since that run is already part-way
@@ -2856,7 +2893,10 @@ export interface ReserveAgenticTotpSlotParams extends ProjectIdentifier {
   attempt?: number;
 }
 
-export type ReserveAgenticTotpSlotResponse =
+export type ReserveAgenticTotpSlotResponse = {
+  /** Echoed by backends that honor the per-generation reservation. */
+  reservationId?: string;
+} & (
   | { reserved: true }
   | {
       reserved: false;
@@ -2866,7 +2906,8 @@ export type ReserveAgenticTotpSlotResponse =
       queuePosition?: number;
       /** Lower bound on the remaining wait. Absent from backends without the queue. */
       estimatedWaitMs?: number;
-    };
+    }
+);
 
 /**
  * Reserves the project's next TOTP submission window, queueing runs in arrival
@@ -2891,6 +2932,8 @@ export const reserveAgenticTotpSlot = async ({
 export interface CancelAgenticTotpSlotWaitParams extends ProjectIdentifier {
   /** The queued agentic run that has stopped waiting. */
   agenticRunId: string;
+  /** The UUID supplied when reserving, if any. */
+  reservationId?: string;
 }
 
 /**
@@ -3045,6 +3088,14 @@ export interface SearchRecordedRequestsParams extends ProjectIdentifier {
   hash?: string;
   /** Returns the complete selected request document, including bodies. */
   includeDetails?: boolean;
+  /**
+   * `endpoint` also lists recordings of the same endpoint or GraphQL operation
+   * whatever their body, after every exact and near match. Omitted or `exact`
+   * searches by shape only. Backends that predate it ignore it.
+   */
+  match?: "exact" | "endpoint";
+  /** With `match: "endpoint"`, searches one GraphQL operation by name. */
+  operationName?: string;
 }
 
 /** Details available only when the recorded document is small enough to read. */
@@ -3057,6 +3108,13 @@ export interface RecordedRequestDetails {
   responseBodySize: number;
 }
 
+/**
+ * Why a recording matched: its whole shape (`exact`), its shape with one path
+ * segment wildcarded (`near`), or only its endpoint or GraphQL operation
+ * (`endpoint`), so its body may differ from the query's.
+ */
+export type RecordedRequestMatchTier = "exact" | "near" | "endpoint";
+
 /** One recorded request whose fuzzy hash matched. */
 export interface RecordedRequestMatch {
   sessionId: string;
@@ -3064,6 +3122,17 @@ export interface RecordedRequestMatch {
   /** True when only a one-segment wildcard shape matched. */
   nearMatch?: boolean;
   inferred?: boolean;
+  /** Set only on `match: "endpoint"` searches. */
+  matchTier?: RecordedRequestMatchTier;
+  /** When the corpus row was written; set only on `match: "endpoint"` searches. */
+  recordedAt?: string;
+  /**
+   * The recording's compact request shape (body keys and leaves, query
+   * params, GraphQL fields and variables, each value with a volatility class),
+   * set on `endpoint`-tier matches so a caller can say how it differs from the
+   * request searched for. Null when the corpus row has none.
+   */
+  requestFeatures?: Record<string, unknown> | null;
 
   /** Full stored document size, including request and response bodies. */
   size: number;

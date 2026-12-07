@@ -99,6 +99,37 @@ export const unzipSingleEntryToJson = async <T>(
 ): Promise<T> =>
   JSON.parse(await unzipSingleEntryToString(bytes, name, options)) as T;
 
+/**
+ * Returns the contents of the file entry named `entryName` in an in-memory zip
+ * archive, or `null` when the archive has no such entry. For archives that
+ * bundle several files, such as a replay's screenshot metadata. `archiveName`
+ * and `maxBytes` work as in {@link unzipSingleEntry}.
+ */
+export const unzipNamedEntry = async (
+  bytes: Uint8Array,
+  archiveName: string,
+  entryName: string,
+  { maxBytes }: { maxBytes?: number } = {},
+): Promise<Buffer | null> => {
+  const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const zipfile = await yauzl.fromBufferPromise(buffer, { lazyEntries: true });
+  try {
+    for await (const entry of zipfile.eachEntry()) {
+      if (!isIgnoredEntry(entry) && entry.fileName === entryName) {
+        return await readEntry(zipfile, entry, maxBytes);
+      }
+    }
+    return null;
+  } catch (error) {
+    throw new Error(
+      `Could not read ${entryName} from ZIP archive ${archiveName}`,
+      { cause: error },
+    );
+  } finally {
+    zipfile.close();
+  }
+};
+
 const readEntry = async (
   zipfile: ZipFile,
   entry: Entry,

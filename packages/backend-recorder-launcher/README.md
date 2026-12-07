@@ -97,9 +97,7 @@ is not available to the Cloudflare Workers sidecar.
 `initBackendRecorder` returns a `BackendRecorderHandle` with a `stopRecording()` method. Call it before your process exits to flush any pending spans:
 
 ```js
-const handle = await initBackendRecorder({
-  /* ... */
-});
+const handle = await initBackendRecorder({/* ... */});
 
 process.on("SIGTERM", async () => {
   await handle?.stopRecording();

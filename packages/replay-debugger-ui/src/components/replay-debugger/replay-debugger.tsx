@@ -1,199 +1,121 @@
-import cx from "classnames";
-import type {
-  ButtonHTMLAttributes,
-  DetailedHTMLProps,
-  FunctionComponent,
-} from "react";
-import { useCallback } from "react";
-import { ReplayUserEvents } from "./user-events";
-import { useReplayDebuggerContext } from "src/lib/replay-debugger/replay-debugger.context";
-import { ReplayDebuggerProvider } from "src/lib/replay-debugger/replay-debugger.provider";
+import type { FunctionComponent } from "react";
+import { useState } from "react";
+import logomark from "../../assets/meticulous-mark.svg?inline";
+import { cx } from "../../utils/cx";
+import { useReplayDebuggerContext } from "../../lib/replay-debugger/replay-debugger.context";
+import { ReplayDebuggerProvider } from "../../lib/replay-debugger/replay-debugger.provider";
+import { DebuggerButton } from "./debugger-button";
+import { EventTimeline } from "./event-timeline";
+import { ChevronRightIcon, CursorArrowRaysIcon, PlayIcon } from "./icons";
+import { JsonPanel } from "./json-panel";
 
-const ReplayDebuggerWrapped: FunctionComponent = () => {
+export const ReplayDebugger: FunctionComponent = () => (
+  <ReplayDebuggerProvider>
+    <ReplayWorkspace />
+  </ReplayDebuggerProvider>
+);
+
+const ReplayWorkspace: FunctionComponent = () => {
   const { state, dispatchEvent } = useReplayDebuggerContext();
   const { events, index, loading } = state;
-
-  const onCheckNextEventTarget = useCallback(() => {
-    void dispatchEvent("check-next-target", null);
-  }, [dispatchEvent]);
-
-  const onPlayNextEvent = useCallback(() => {
-    void dispatchEvent("play-next-event", null);
-  }, [dispatchEvent]);
+  const currentEvent = index == null ? undefined : events?.[index];
+  const status = !events
+    ? "Waiting for replay"
+    : loading
+      ? "Replaying"
+      : events.length === 0
+        ? "No events"
+        : "Paused";
 
   return (
-    <div className="min-h-screen">
-      <div
-        className={cx(
-          "w-full",
-          "mx-auto",
-          "sm:max-w-xl",
-          "sm:px-6",
-          "sm:py-4",
-          "lg:px-8",
-        )}
-      >
-        <div
-          className={cx(
-            "bg-white",
-            "overflow-hidden",
-            "mx-auto",
-            "shadow",
-            "sm:rounded-lg",
-          )}
-        >
-          <div
-            className={cx(
-              "flex",
-              "flex-col",
-              "justify-between",
-              "space-y-4",
-              "px-4",
-              "py-5",
-              "sm:flex-row",
-              "sm:space-x-4",
-              "sm:space-y-0",
-              "sm:p-6",
-            )}
-          >
-            <VioletButton onClick={onCheckNextEventTarget} disabled={loading}>
-              {loading && <Spinner />} Check next event target
-            </VioletButton>
-            <VioletButton onClick={onPlayNextEvent} disabled={loading}>
-              {loading && <Spinner />} Play next event
-            </VioletButton>
+    <main className="mx-auto flex h-dvh max-w-7xl flex-col overflow-clip bg-base-100 xl:border-x xl:border-zinc-800">
+      <header className="shrink-0 border-b border-zinc-800 bg-base-200">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-4 pb-3.5 sm:px-5">
+          <div className="flex items-center gap-2.5">
+            <img src={logomark} alt="" width={16} height={18} />
+            <h1 className="text-lg/6 font-medium text-zinc-50">
+              Replay debugger
+            </h1>
           </div>
-        </div>
-      </div>
-
-      <ReplayUserEvents />
-
-      <div
-        className={cx(
-          "mt-4",
-          "w-full",
-          "mx-auto",
-          "sm:mt-0",
-          "sm:max-w-xl",
-          "sm:px-6",
-          "sm:py-4",
-          "lg:px-8",
-        )}
-      >
-        <div
-          className={cx(
-            "bg-white",
-            "overflow-hidden",
-            "mx-auto",
-            "shadow",
-            "sm:rounded-lg",
-          )}
-        >
-          <div
-            className={cx(
-              "px-4",
-              "py-5",
-              "border-b",
-              "border-zinc-200",
-              "sm:px-6",
-              "select-none",
-            )}
+          <span
+            role="status"
+            className="flex items-center gap-1.5 text-xs text-zinc-350"
           >
-            <h3
+            <span
+              aria-hidden="true"
               className={cx(
-                "text-lg",
-                "leading-6",
-                "font-medium",
-                "text-zinc-900",
+                "size-1.5 rounded-full",
+                status === "Replaying" ? "bg-indigo-400" : "bg-zinc-450",
               )}
-            >
-              Replay debugger state
-            </h3>
-          </div>
-          <pre
-            className={cx(
-              "overflow-auto",
-              "h-[80vh]",
-              "max-h-[48rem]",
-              "px-4",
-              "py-5",
-              "bg-zinc-100",
-              "text-zinc-900",
-              "font-mono",
-              "sm:px-6",
-              "select-all",
-            )}
-          >
-            <code className="language-json">
-              {JSON.stringify({ loading, index, events }, null, 2)}
-            </code>
-          </pre>
+            />
+            {status}
+          </span>
         </div>
+        <div className="flex flex-wrap items-center gap-2 px-4 pb-4 sm:px-5">
+          <DebuggerButton
+            variant="primary"
+            disabled={loading || !currentEvent}
+            onClick={() => void dispatchEvent("play-next-event", null)}
+          >
+            <PlayIcon className="size-4 shrink-0" />
+            Play next event
+          </DebuggerButton>
+          <DebuggerButton
+            disabled={loading || !currentEvent}
+            onClick={() => void dispatchEvent("check-next-target", null)}
+            title="Log the next event target in your terminal"
+          >
+            <CursorArrowRaysIcon className="size-4 shrink-0" />
+            Check next event target
+          </DebuggerButton>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[minmax(19rem,2fr)_minmax(0,3fr)]">
+        <EventTimeline />
+        <section
+          aria-labelledby="event-data-heading"
+          tabIndex={0}
+          className="min-h-0 max-h-[42%] min-w-0 shrink-0 overflow-y-auto overscroll-contain scroll-pt-11 border-t border-zinc-800 focus-visible:-outline-offset-2 md:max-h-none md:border-t-0 md:border-l"
+        >
+          <div className="sticky top-0 flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-base-200 px-4 py-2 sm:px-5">
+            <h2 id="event-data-heading" className="text-sm font-medium">
+              Event data
+            </h2>
+            {currentEvent && (
+              <span className="font-mono text-xs text-zinc-400">JSON</span>
+            )}
+          </div>
+          {currentEvent ? (
+            <JsonPanel value={currentEvent} />
+          ) : (
+            <p className="px-4 py-5 text-[13px] text-zinc-400 sm:px-5">
+              {events
+                ? "There is no next event to inspect."
+                : "Event data will appear when the replay is ready."}
+            </p>
+          )}
+          <DebuggerState />
+        </section>
       </div>
-    </div>
+    </main>
   );
 };
 
-export const ReplayDebugger: FunctionComponent = () => {
+const DebuggerState: FunctionComponent = () => {
+  const { state } = useReplayDebuggerContext();
+  const [expanded, setExpanded] = useState(false);
+
   return (
-    <ReplayDebuggerProvider>
-      <ReplayDebuggerWrapped />
-    </ReplayDebuggerProvider>
+    <details
+      className="group border-y border-zinc-800"
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 bg-base-200 px-4 text-[13px] text-zinc-300 hover:bg-base-300 focus-visible:-outline-offset-2 sm:px-5">
+        <ChevronRightIcon className="size-4 text-zinc-400 group-open:rotate-90" />
+        Replay debugger state
+      </summary>
+      {expanded && <JsonPanel value={state} />}
+    </details>
   );
 };
-
-const Spinner: FunctionComponent = () => (
-  <svg
-    className={cx("animate-spin", "-ml-1", "mr-3", "h-5", "w-5", "text-white")}
-    xmlns="http://www.w3.org/2000/svg"
-    fill="none"
-    viewBox="0 0 24 24"
-  >
-    <circle
-      className="opacity-25"
-      cx="12"
-      cy="12"
-      r="10"
-      stroke="currentColor"
-      strokeWidth="4"
-    ></circle>
-    <path
-      className="opacity-75"
-      fill="currentColor"
-      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-    ></path>
-  </svg>
-);
-
-const VioletButton: FunctionComponent<
-  DetailedHTMLProps<ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>
-> = ({ children, className, ...otherProps }) => (
-  <button
-    type="button"
-    {...otherProps}
-    className={cx(
-      "flex-grow",
-      "inline-flex",
-      "items-center",
-      "justify-center",
-      "px-4",
-      "py-2",
-      "border",
-      "border-transparent",
-      "text-sm",
-      "font-medium",
-      "rounded-md",
-      "shadow-sm",
-      "text-white",
-      "bg-violet-600",
-      "hover:bg-violet-700",
-      "focus:outline-none",
-      "focus:ring-2",
-      "focus:ring-offset-2",
-      "focus:ring-violet-500",
-      className,
-    )}
-  >
-    {children}
-  </button>
-);

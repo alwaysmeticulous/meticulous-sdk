@@ -1,4 +1,4 @@
-import { METICULOUS_SUPPORT_EMAIL } from "src/lib/next/next.constants";
+import { METICULOUS_SUPPORT_EMAIL } from "src/lib/app.constants";
 import {
   AUTH_BYPASSING_AUTH_URL,
   AUTH_ENABLING_FULL_AUTH_URL,

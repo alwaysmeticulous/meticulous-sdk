@@ -23,6 +23,7 @@ export const downloadAndUnzipJson = async <T>(
      * Parses the unzipped bytes. Defaults to a UTF-8 decode + `JSON.parse`,
      * which throws `ERR_STRING_TOO_LONG` once the JSON exceeds V8's ~512MiB
      * string cap; pass a buffer-level parser for artifacts that can be that big.
+     * May be async, e.g. to yield to the event loop while parsing.
      */
     parseJson?: (json: Buffer) => unknown;
   },
@@ -44,7 +45,9 @@ export const downloadAndUnzipJson = async <T>(
   if (options?.parseJson == null) {
     return unzipSingleEntryToJson<T>(bytes, archiveName);
   }
-  return options.parseJson(await unzipSingleEntry(bytes, archiveName)) as T;
+  return (await options.parseJson(
+    await unzipSingleEntry(bytes, archiveName),
+  )) as T;
 };
 
 const archiveNameFromUrl = (downloadUrl: string): string => {

@@ -1,5 +1,11 @@
 # @alwaysmeticulous/local-source
 
+## 3.17.0
+
+### Patch Changes
+
+- [#20327](https://github.com/alwaysmeticulous/meticulous/pull/20327) [`7278bab`](https://github.com/alwaysmeticulous/meticulous/commit/7278bab13ee84a413125c7e812a134a9a8b4ad24) Thanks [@linpengzhang](https://github.com/linpengzhang)! - Add an optional `outOfPreplanScope` flag to `AgenticChangedFile`, set on changed files that change analysis leaves out of the preplan as another application's.
+
 ## 3.14.1
 
 ### Patch Changes

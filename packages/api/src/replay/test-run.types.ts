@@ -405,6 +405,33 @@ export const isSessionPool = (
 ): boolean => configData?.arguments?.isSessionPool === true;
 
 /**
+ * Whether a run is a session-pool base that is still `Partial`: it executes its
+ * sessions on demand for other PRs (lazy session execution) rather than
+ * representing a change of its own, so it doesn't reach a pass/fail verdict
+ * until some head requests sessions on it.
+ *
+ * Narrower than a session-pool check, which also matches a pool that has since
+ * settled into `Success`/`Failure`. Settling is not completion: a run's
+ * verdict covers whatever subset has been requested so far.
+ */
+export const isBaseRun = (status: TestRunStatus): boolean =>
+  status === "Partial";
+
+/**
+ * Whether a run is a base run for the reads where a session-pool run has no
+ * meaningful diffs/checks/PR-diff of its own to serve, whether or not it also
+ * triggered eager session selection: a `Partial` run, or any `isSessionPool`
+ * one (which can settle into `Success`/`Failure` without ever going `Partial`).
+ */
+export const isBaseOrAnySessionPoolRun = (
+  status: TestRunStatus,
+  configData:
+    | { arguments?: { isSessionPool?: boolean; forceEagerExecution?: boolean } }
+    | null
+    | undefined,
+): boolean => isBaseRun(status) || isSessionPool(configData);
+
+/**
  * Result of resolving the "effective" test run for a (potentially network
  * patched) test run.
  *

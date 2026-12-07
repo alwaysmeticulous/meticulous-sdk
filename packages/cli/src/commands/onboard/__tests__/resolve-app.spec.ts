@@ -16,8 +16,8 @@ vi.mock("@alwaysmeticulous/client", async (importOriginal) => ({
   isInteractiveContext: () => isInteractive(),
 }));
 
-vi.mock("inquirer", () => ({
-  default: { prompt: (...args: unknown[]) => promptForConfirmation(...args) },
+vi.mock("@inquirer/confirm", () => ({
+  default: (...args: unknown[]) => promptForConfirmation(...args),
 }));
 
 const dirs: string[] = [];
@@ -159,15 +159,15 @@ describe("assertSupportedSsr", () => {
 
   it("lets the user confirm a high-confidence detection", async () => {
     isInteractive.mockReturnValue(true);
-    promptForConfirmation.mockResolvedValue({ proceed: true });
+    promptForConfirmation.mockResolvedValue(true);
 
     await expect(check(confident)).resolves.toBeUndefined();
-    expect(promptForConfirmation).toHaveBeenCalledWith([
+    expect(promptForConfirmation).toHaveBeenCalledWith(
       expect.objectContaining({
         message:
           "We think web (.) is an unsupported SSR setup. Continue anyway?",
       }),
-    ]);
+    );
   });
 
   it("is bypassed by --skip-ssr-check", async () => {
@@ -181,19 +181,19 @@ describe("assertSupportedSsr", () => {
 
   it("asks whether to continue when Next.js App Router is detected", async () => {
     isInteractive.mockReturnValue(true);
-    promptForConfirmation.mockResolvedValue({ proceed: true });
+    promptForConfirmation.mockResolvedValue(true);
 
     await expect(check(nextAppAmbiguous)).resolves.toBeUndefined();
-    expect(promptForConfirmation).toHaveBeenCalledWith([
+    expect(promptForConfirmation).toHaveBeenCalledWith(
       expect.objectContaining({
         message: "We think web (.) uses Next.js App Router. Continue anyway?",
       }),
-    ]);
+    );
   });
 
   it("stops an ambiguous detection when the user declines", async () => {
     isInteractive.mockReturnValue(true);
-    promptForConfirmation.mockResolvedValue({ proceed: false });
+    promptForConfirmation.mockResolvedValue(false);
 
     await expect(check(ambiguous)).rejects.toThrow(CliUserError);
   });

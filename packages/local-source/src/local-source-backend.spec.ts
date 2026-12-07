@@ -304,6 +304,95 @@ describe("LocalSourceBackend", () => {
     });
   });
 
+  describe("files a filter driver decrypts in the checkout", () => {
+    const decrypted = ["secrets/prod.yaml", "secrets/staging.yaml"];
+
+    beforeEach(async () => {
+      await writeFile(
+        join(rootDir, ".gitattributes"),
+        "secrets/** filter=git-crypt diff=git-crypt\n*.bin filter=lfs diff=lfs merge=lfs -text\n",
+      );
+      await git(rootDir, ["config", "filter.git-crypt.clean", "cat"]);
+      await git(rootDir, ["config", "filter.git-crypt.smudge", "cat"]);
+      await mkdir(join(rootDir, "secrets"));
+      await writeFile(join(rootDir, "secrets/prod.yaml"), "TOKEN=needle\n");
+      await git(rootDir, ["add", ".gitattributes", "secrets/prod.yaml"]);
+      await git(rootDir, ["commit", "-m", "encrypted"]);
+      await writeFile(join(rootDir, "secrets/staging.yaml"), "TOKEN=needle\n");
+      await writeFile(join(rootDir, "src/data.bin"), "TOKEN=needle\n");
+      backend = new LocalSourceBackend(rootDir, "base");
+    });
+
+    it("reads them as missing, but serves LFS files", async () => {
+      for (const path of decrypted) {
+        await expect(backend.readFile({ path })).resolves.toEqual({
+          kind: "missing",
+        });
+      }
+      await expect(
+        backend.readFile({ path: "src/data.bin" }),
+      ).resolves.toMatchObject({ kind: "found", content: "TOKEN=needle\n" });
+    });
+
+    it("still refuses them after a path whose filter attribute is empty", async () => {
+      await writeFile(
+        join(rootDir, ".gitattributes"),
+        "a-empty.txt filter=\nsecrets/** filter=git-crypt diff=git-crypt\n",
+      );
+      await writeFile(join(rootDir, "a-empty.txt"), "TOKEN=needle\n");
+      const { paths } = await backend.listSourceFiles();
+      expect(paths).toContain("src/data.bin");
+      expect(paths.filter((path) => decrypted.includes(path))).toEqual([]);
+    });
+
+    it("leaves them out of listings and searches", async () => {
+      const { paths } = await backend.listSourceFiles();
+      expect(paths).toContain("src/data.bin");
+      expect(paths.filter((path) => decrypted.includes(path))).toEqual([]);
+      await expect(backend.listDir({ path: "secrets" })).resolves.toEqual({
+        entries: [],
+        truncated: false,
+      });
+      for (const searchCommand of ["rg", "missing-ripgrep"]) {
+        backend = new LocalSourceBackend(rootDir, "base", searchCommand);
+        const search = await backend.searchCode({
+          pattern: "TOKEN=needle",
+          paths: [...decrypted, "."],
+        });
+        expect(search.matches.map(({ path }) => path)).toEqual([
+          "src/data.bin",
+        ]);
+      }
+    });
+
+    it("leaves them out of the changed files, the diff and the untracked files", async () => {
+      const { files } = await backend.changedFiles();
+      expect(files.map(({ filename }) => filename)).toContain("src/data.bin");
+      expect(
+        files.filter(({ filename }) => decrypted.includes(filename)),
+      ).toEqual([]);
+      const changes = await backend.fileChanges();
+      if (changes.kind !== "loaded") {
+        throw new Error("Expected file changes to load");
+      }
+      expect(
+        [...changes.byPath.keys()].filter((path) => decrypted.includes(path)),
+      ).toEqual([]);
+      await expect(backend.untrackedFiles()).resolves.toEqual([
+        "src/data.bin",
+        "src/untracked.ts",
+      ]);
+    });
+
+    it("refuses one created after the first read", async () => {
+      await backend.listSourceFiles();
+      await writeFile(join(rootDir, "secrets/new.yaml"), "TOKEN=needle\n");
+      await expect(
+        backend.readFile({ path: "secrets/new.yaml" }),
+      ).resolves.toEqual({ kind: "missing" });
+    });
+  });
+
   it("does not follow a symlink to an ignored file in the repository", async () => {
     await writeFile(join(rootDir, ".gitignore"), ".env\n");
     await writeFile(join(rootDir, ".env"), "SECRET=needle\n");

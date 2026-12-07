@@ -50,6 +50,7 @@ export {
 export { downloadAndUnzipJson } from "./file-downloads/download-and-unzip-json";
 export { createPresignedUrlRetryConfig } from "./file-downloads/presigned-url-retry";
 export {
+  unzipNamedEntry,
   unzipSingleEntry,
   unzipSingleEntryToJson,
   unzipSingleEntryToString,

@@ -1,6 +1,11 @@
-import { executeWithRetry, meticulousFetch } from "@alwaysmeticulous/common";
+import {
+  decompressZstd,
+  executeWithRetry,
+  meticulousFetch,
+} from "@alwaysmeticulous/common";
 import type log from "loglevel";
 import type { RequestInit } from "undici";
+import type { FetchError } from "./errors";
 import type { RequestConfig, Response } from "./types/client.types";
 import { VERSION } from "./version";
 
@@ -118,23 +123,26 @@ const makeSingleRequest = async <T>(
     responseHeaders[key] = value;
   });
 
-  let data: T;
-  const contentType = response.headers.get("content-type");
-  if (contentType && contentType.includes("application/json")) {
-    data = (await response.json()) as T;
-  } else {
-    data = (await response.text()) as T;
-  }
+  const data = await parseResponseBody<T>(response);
 
   if (!response.ok) {
-    const error = new Error(`HTTP ${response.status}: ${response.statusText}`);
-    (error as any).response = {
-      status: response.status,
-      statusText: response.statusText,
-      data,
-      headers: responseHeaders,
-    };
-    (error as any).config = { url, ...options };
+    const error: FetchError = Object.assign(
+      new Error(`HTTP ${response.status}: ${response.statusText}`),
+      {
+        response: {
+          status: response.status,
+          statusText: response.statusText,
+          data,
+          headers: responseHeaders,
+        },
+        // Only what callers need to describe the request: errors get logged
+        // whole, and the headers carry the API token and the body can be large.
+        config: {
+          url,
+          ...(options.method != null && { method: options.method }),
+        },
+      },
+    );
     throw error;
   }
 
@@ -144,6 +152,44 @@ const makeSingleRequest = async <T>(
     statusText: response.statusText,
     headers: responseHeaders,
   };
+};
+
+const ZSTD_MAGIC = [0x28, 0xb5, 0x2f, 0xfd] as const;
+
+const hasZstdContentEncoding = (header: string | null): boolean =>
+  header != null &&
+  header.split(",").some((token) => token.trim().toLowerCase() === "zstd");
+
+const isZstdFrame = (bytes: Buffer): boolean =>
+  bytes.length >= ZSTD_MAGIC.length &&
+  bytes[0] === ZSTD_MAGIC[0] &&
+  bytes[1] === ZSTD_MAGIC[1] &&
+  bytes[2] === ZSTD_MAGIC[2] &&
+  bytes[3] === ZSTD_MAGIC[3];
+
+const parseResponseBody = async <T>(
+  response: Awaited<ReturnType<typeof meticulousFetch>>,
+): Promise<T> => {
+  const contentType = response.headers.get("content-type");
+  const isJson = Boolean(
+    contentType && contentType.includes("application/json"),
+  );
+
+  if (hasZstdContentEncoding(response.headers.get("content-encoding"))) {
+    const rawBytes = Buffer.from(await response.arrayBuffer());
+    // undici 6.x leaves Content-Encoding: zstd bodies compressed, whereas
+    // undici 7 / Node 24 global fetch already decode them while keeping the header.
+    const decodedBytes = isZstdFrame(rawBytes)
+      ? await decompressZstd(rawBytes)
+      : rawBytes;
+    const text = decodedBytes.toString("utf8");
+    return (isJson ? JSON.parse(text) : text) as T;
+  }
+
+  if (isJson) {
+    return (await response.json()) as T;
+  }
+  return (await response.text()) as T;
 };
 
 const combineUrls = (baseUrl: string, path: string): string => {

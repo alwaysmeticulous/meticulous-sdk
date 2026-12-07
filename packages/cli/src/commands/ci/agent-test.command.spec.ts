@@ -649,3 +649,137 @@ describe("ci agent-test --previewUrlAgentSwarm", () => {
     log.mockRestore();
   });
 });
+
+describe("ci agent-test full-stack config", () => {
+  const CONFIG_YAML = "components:\n  - name: grafana\n    runtime: go\n";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("sends an inline config with an uploaded container deployment", async () => {
+    await runHandler({
+      deploymentId: "deployment1",
+      fullStackConfig: CONFIG_YAML,
+    });
+
+    expect(mocks.generateSessions).toHaveBeenCalledWith(
+      expect.objectContaining({
+        deploymentId: "deployment1",
+        fullStack: { components: [{ name: "grafana", runtime: "go" }] },
+      }),
+    );
+  });
+
+  it("sends no config when neither option is passed", async () => {
+    await runHandler({ deploymentId: "deployment1" });
+
+    expect(mocks.generateSessions).toHaveBeenCalledWith(
+      expect.not.objectContaining({ fullStack: expect.anything() }),
+    );
+  });
+
+  it("rejects a config without a container", async () => {
+    await expect(
+      runHandler({ assetsDir: "dist", fullStackConfig: CONFIG_YAML }),
+    ).rejects.toThrow("need a container");
+    await expect(
+      runHandler({
+        previewUrl: "https://head.example.com",
+        fullStackConfig: CONFIG_YAML,
+      }),
+    ).rejects.toThrow();
+    expect(mocks.generateSessions).not.toHaveBeenCalled();
+  });
+
+  it("rejects a config beside a staging backend or local mocks", async () => {
+    await expect(
+      runHandler({
+        localImageTag: "myapp:sha",
+        backendUrl: "https://staging.example.com",
+        fullStackConfig: CONFIG_YAML,
+      }),
+    ).rejects.toThrow(
+      "cannot be combined with --backendUrl or --enableLocalMocks",
+    );
+    await expect(
+      runHandler({
+        deploymentId: "deployment1",
+        enableLocalMocks: true,
+        fullStackConfig: CONFIG_YAML,
+      }),
+    ).rejects.toThrow(
+      "cannot be combined with --backendUrl or --enableLocalMocks",
+    );
+    expect(mocks.generateSessions).not.toHaveBeenCalled();
+  });
+
+  it("rejects a config that isn't YAML or JSON with a components list", async () => {
+    await expect(
+      runHandler({ deploymentId: "deployment1", fullStackConfig: "name: x" }),
+    ).rejects.toThrow('must be an object with a "components" list');
+  });
+
+  it("refuses both options together", async () => {
+    await expect(
+      parseAgentTest([
+        "--deploymentId",
+        "deployment1",
+        "--fullStackConfig",
+        CONFIG_YAML,
+        "--fullStackConfigFile",
+        ".meticulous/full-stack.yaml",
+      ]),
+    ).rejects.toThrow();
+  });
+
+  it("rejects a config with --previewUrlAgentSwarm", async () => {
+    await expect(
+      runHandler({
+        previewUrlAgentSwarm: true,
+        localImageTag: "myapp:sha",
+        backendUrl: "https://pr-12.preview.example.com",
+        fullStackConfig: CONFIG_YAML,
+      }),
+    ).rejects.toThrow("--previewUrlAgentSwarm");
+    expect(mocks.generateSessions).not.toHaveBeenCalled();
+  });
+
+  it("reports the full-stack run's kind in the --json result", async () => {
+    mocks.generateSessions.mockResolvedValueOnce({
+      agenticRunId: "swarmrun1",
+      swarmKind: "full-stack",
+    } as never);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await runHandler({
+      deploymentId: "deployment1",
+      fullStackConfig: CONFIG_YAML,
+      json: true,
+    });
+
+    expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toEqual({
+      swarmRunId: "swarmrun1",
+      swarmKind: "full-stack",
+      commitSha: "abc123",
+      deploymentId: "deployment1",
+    });
+    expect(loggerMock.warn).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it("warns when the backend launched a regular run instead", async () => {
+    mocks.generateSessions.mockResolvedValueOnce({
+      agenticRunId: "swarmrun1",
+    } as never);
+
+    await runHandler({
+      deploymentId: "deployment1",
+      fullStackConfig: CONFIG_YAML,
+    });
+
+    expect(loggerMock.warn).toHaveBeenCalledWith(
+      expect.stringContaining("doesn't support --fullStackConfig"),
+    );
+  });
+});

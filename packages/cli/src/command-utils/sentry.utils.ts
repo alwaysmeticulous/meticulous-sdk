@@ -17,6 +17,7 @@ import {
 import { CliUserError } from "../utils/cli-user-error";
 import { toAuthFailureCliUserError } from "../utils/handle-auth-failure";
 import { OutOfDateCLIError } from "../utils/out-of-date-client-error";
+import { isPromptForceClosed } from "../utils/prompt-force-closed";
 
 /** String options safe to report as given; other strings may hold tokens or free text. */
 const REPORTED_STRING_OPTIONS = new Set(["logLevel", "log-level"]);
@@ -103,6 +104,9 @@ const reportHandlerError = (
   rawError: unknown,
   { json }: { json: boolean },
 ): number => {
+  if (isPromptForceClosed(rawError)) {
+    return SIGINT_EXIT_CODE;
+  }
   const logger = initLogger();
   const error = toCliUserErrorIfExpected(rawError);
 
@@ -166,6 +170,12 @@ const reportHandlerError = (
   Sentry.captureException(error);
   return 1;
 };
+
+/**
+ * What a shell reports for a process killed by Ctrl-C (128 + SIGINT). A
+ * cancelled prompt exits with it, without an error report: the user chose to stop.
+ */
+const SIGINT_EXIT_CODE = 130;
 
 // A 401/403 from the Meticulous API client is explained by the client (why
 // no credential was sent) or by which credential it rejected, so report it like

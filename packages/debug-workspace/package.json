@@ -1,17 +1,19 @@
 {
   "name": "@alwaysmeticulous/debug-workspace",
-  "version": "3.16.0",
+  "version": "3.17.0",
   "description": "Shared debug workspace pipeline for investigating Meticulous diffs and replays",
   "license": "ISC",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "!dist/**/__tests__",
+    "!dist/**/*.spec.*"
   ],
   "scripts": {
     "clean": "rimraf dist tsconfig.tsbuildinfo",
     "build": "tsc --build tsconfig.json",
-    "postbuild": "cp -rp src/templates dist/templates",
+    "postbuild": "rm -rf dist/templates && cp -R src/templates dist/templates",
     "dev": "tsc --build tsconfig.json --watch",
     "format": "prettier --write src",
     "lint": "oxlint --type-aware src",

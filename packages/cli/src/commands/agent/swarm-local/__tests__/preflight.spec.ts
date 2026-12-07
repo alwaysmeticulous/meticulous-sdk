@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Project } from "@alwaysmeticulous/api";
@@ -127,12 +127,30 @@ describe("runPreflight", () => {
         commitSubjects: ["Add the feature"],
       }),
       changedFileCount: 2,
+      untrackedFiles: [],
     });
     expect(passed).toEqual([
       "Signed in as dev@example.test (acme/web)",
       `${appUrl.origin} is up`,
       `Change: 2 files vs ${fixture.baseSha.slice(0, 12)} (uncommitted edits included)`,
     ]);
+  });
+
+  it("returns the untracked files the run would serve, without secrets", async () => {
+    const created = ["notes.md", "src/scratch.ts", "src/.env.staging"];
+    for (const path of created) {
+      await writeFile(join(fixture.rootDir, path), "scratch\n");
+    }
+    try {
+      expect(await preflight().result).toMatchObject({
+        changedFileCount: 4,
+        untrackedFiles: ["notes.md", "src/scratch.ts"],
+      });
+    } finally {
+      for (const path of created) {
+        await rm(join(fixture.rootDir, path));
+      }
+    }
   });
 
   describe("access", () => {

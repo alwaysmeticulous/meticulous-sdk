@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import type { AgenticChangedFile } from "./source-backend";
 
 const execFileAsync = promisify(execFile);
-const MAX_COMMAND_BUFFER = 100 * 1024 * 1024;
+export const MAX_COMMAND_BUFFER = 100 * 1024 * 1024;
 export const MAX_STDERR_BYTES = 64 * 1024;
 
 /**
@@ -79,6 +79,37 @@ export const listCommittablePaths = async (cwd: string): Promise<string[]> => {
     .filter((path) => !deletedPaths.has(path))
     .sort((a, b) => a.localeCompare(b));
 };
+
+/** The untracked paths git would commit: not ignored. */
+export const listUntrackedPaths = async (cwd: string): Promise<string[]> =>
+  splitNull(
+    await runGit(cwd, ["ls-files", "--others", "--exclude-standard", "-z"]),
+  );
+
+/** Whether git would commit `path`: tracked, or untracked and not ignored. */
+export const isCommittablePath = async (
+  cwd: string,
+  path: string,
+): Promise<boolean> =>
+  splitNull(
+    await runGit(cwd, [
+      "ls-files",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "-z",
+      "--",
+      ...exactPathspec(path),
+    ]),
+  ).includes(path);
+
+export const isTrackedPath = async (
+  cwd: string,
+  path: string,
+): Promise<boolean> =>
+  splitNull(
+    await runGit(cwd, ["ls-files", "-z", "--", ...exactPathspec(path)]),
+  ).includes(path);
 
 export const splitNull = (value: string): string[] =>
   value.split("\0").filter((entry) => entry !== "");

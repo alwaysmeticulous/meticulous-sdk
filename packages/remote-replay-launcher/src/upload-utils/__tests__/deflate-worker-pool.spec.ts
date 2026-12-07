@@ -19,11 +19,11 @@ describe("DeflateWorkerPool", () => {
     "rejects active and queued jobs when a worker exits unexpectedly (%i)",
     async (code) => {
       pool = new DeflateWorkerPool(1);
-      vi.spyOn(Worker.prototype, "postMessage").mockImplementation(
-        function (this: Worker) {
-          queueMicrotask(() => this.emit("exit", code));
-        },
-      );
+      vi.spyOn(Worker.prototype, "postMessage").mockImplementation(function (
+        this: Worker,
+      ) {
+        queueMicrotask(() => this.emit("exit", code));
+      });
       const jobs = Array.from({ length: 3 }, () =>
         pool.compress({
           segment: Buffer.from("x"),

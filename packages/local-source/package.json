@@ -1,6 +1,6 @@
 {
   "name": "@alwaysmeticulous/local-source",
-  "version": "3.14.1",
+  "version": "3.17.0",
   "private": true,
   "description": "Reads the source and git state of a local checkout for Meticulous Agent swarm, shared between the Meticulous CLI and the Agent swarm worker",
   "license": "ISC",

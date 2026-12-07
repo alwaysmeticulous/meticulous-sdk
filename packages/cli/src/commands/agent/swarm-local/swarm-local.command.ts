@@ -95,7 +95,7 @@ export const swarmLocalCommand: CommandModule<unknown, SwarmLocalOptions> = {
       array: true,
       string: true,
       description:
-        "Another localhost port the cloud browser may reach, besides the app's, e.g. a local API. Repeatable.",
+        "Another localhost port the cloud browser may reach, besides the app's, e.g. a local API. Repeatable. Debugger and Docker API ports are never forwarded.",
     },
     allowHost: {
       array: true,

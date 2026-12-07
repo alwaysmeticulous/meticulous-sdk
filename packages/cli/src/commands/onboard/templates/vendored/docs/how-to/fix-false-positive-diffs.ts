@@ -1,4 +1,4 @@
-import { METICULOUS_SUPPORT_EMAIL } from "src/lib/next/next.constants";
+import { METICULOUS_SUPPORT_EMAIL } from "src/lib/app.constants";
 import { METICULOUS_WINDOW_OBJECT_URL } from "src/lib/utils/internal-urls/docs-urls.utils";
 import { WHERE_CAN_I_REACH_OUT_FOR_SUPPORT } from "../constants";
 

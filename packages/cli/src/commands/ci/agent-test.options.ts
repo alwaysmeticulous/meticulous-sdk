@@ -104,6 +104,12 @@ export const AGENT_TEST_OPTIONS: Record<string, YargsOptions> = {
       "Path to a markdown file that overrides the agent instructions in " +
       ".meticulous/agent-swarm-instructions.md at --commitSha (e.g. routes and accounts to use).",
   },
+  neverFallBackToLocalMocks: {
+    boolean: true,
+    description:
+      "Keep every case on the live backend: a case that gets blocked on it (for example by a backend setup issue) stays blocked instead of retrying against mocked API responses recorded from real sessions. " +
+      "Without it, the project's Agent swarm setting decides. Has no effect on runs that already mock the backend.",
+  },
   enableLocalMocks: {
     boolean: true,
     description:
@@ -130,6 +136,19 @@ export const AGENT_TEST_OPTIONS: Record<string, YargsOptions> = {
     string: true,
     description:
       "The endpoint path to use for health checks on the container (e.g., '/health').",
+  },
+  fullStackConfig: {
+    string: true,
+    conflicts: "fullStackConfigFile",
+    description:
+      "Launch the full-stack Agent swarm with this config as inline YAML or JSON: the container's components, the services (such as a database) to start beside them, and how their outbound calls are handled. " +
+      "It is configured, reported and superseded apart from the regular Agent swarm, with its own status check and pull request comment. Needs --localImageTag or a container --deploymentId.",
+  },
+  fullStackConfigFile: {
+    string: true,
+    conflicts: "fullStackConfig",
+    description:
+      "Path to a YAML or JSON file with the full-stack config (e.g. '.meticulous/full-stack.yaml'); see --fullStackConfig.",
   },
   dryRun: {
     boolean: true,

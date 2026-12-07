@@ -1,4 +1,4 @@
-import { toBool } from "../utils/env.utils";
+import { toBool } from "./utils/env.utils";
 
 export const IS_SSR = typeof window === "undefined";
 

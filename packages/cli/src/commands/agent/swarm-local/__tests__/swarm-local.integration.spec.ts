@@ -337,6 +337,17 @@ describe("agent swarm-local, against a fake relay and worker", () => {
       },
     ]);
     expect(notices).toContain("blocked port 1; rerun with --allowPort 1");
+    const inspector = await worker.fetchOverStream(
+      { host: "localhost", port: 9229 },
+      "GET /json/list HTTP/1.1\r\n\r\n",
+    );
+    expect(inspector.messages).toEqual([
+      {
+        type: "close",
+        reason: "not-allowed",
+        message: expect.not.stringContaining("--allowPort"),
+      },
+    ]);
 
     // Source.
     expect(
@@ -428,6 +439,12 @@ describe("agent swarm-local, against a fake relay and worker", () => {
     worker.send(CONTROL_CHANNEL, {
       type: "progress",
       stage: "case",
+      text: "The browser needed localhost:9229",
+      blockedLocalPort: 9229,
+    });
+    worker.send(CONTROL_CHANNEL, {
+      type: "progress",
+      stage: "case",
       text: "The browser needed localhost:5432",
       blockedLocalPort: 5432,
     });
@@ -436,6 +453,16 @@ describe("agent swarm-local, against a fake relay and worker", () => {
     await waitFor(() =>
       notices.includes("blocked port 5432; rerun with --allowPort 5432"),
     );
+    expect(notices.some((line) => line.includes("--allowPort 9229"))).toBe(
+      false,
+    );
+    expect(
+      notices.some(
+        (line) =>
+          line.includes(`localhost:${appPort},`) &&
+          line.includes(`localhost:${appPort + 1}`),
+      ),
+    ).toBe(true);
 
     // Verbose logging of connections and reads.
     expect(notices).toContain(

@@ -1,4 +1,5 @@
 import type { SessionData } from "@alwaysmeticulous/api";
+import { isZstdSupported } from "@alwaysmeticulous/common";
 import { isFetchError, maybeEnrichFetchError } from "../errors";
 import type { MeticulousClient } from "../types/client.types";
 
@@ -23,6 +24,9 @@ export const getRecordedSessionData = async (
 ): Promise<SessionData> => {
   const { data } = await client
     .get(`sessions/${sessionId}/data`, {
+      ...(isZstdSupported()
+        ? { headers: { "accept-encoding": "zstd, gzip, deflate" } }
+        : {}),
       ...(fields?.length ? { params: { fields: fields.join(",") } } : {}),
     })
     .catch((error) => {

@@ -5,6 +5,7 @@ import * as zlib from "zlib";
 import { describe, expect, it } from "vitest";
 import {
   createTarArchiveDecompression,
+  decompressZstd as decompressZstdBuffer,
   isZstdSupported,
 } from "../archive-compression.utils";
 import { ZstdFirstFrameFilter } from "../zstd-frame-check";
@@ -99,5 +100,14 @@ describe.skipIf(!isZstdSupported())("tar.zst decompression", () => {
         Buffer.concat([smallArchive, zstdCompressSync(Buffer.from("x"))]),
       ),
     ).toThrow("second frame with content");
+  });
+
+  it("decompresses a zstd buffer and rejects truncated payloads", async () => {
+    const decoded = await decompressZstdBuffer(smallArchive);
+    expect(decoded.equals(smallInput)).toBe(true);
+
+    await expect(
+      decompressZstdBuffer(smallArchive.subarray(0, smallArchive.length - 4)),
+    ).rejects.toThrow();
   });
 });

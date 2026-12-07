@@ -25,6 +25,7 @@ import {
   createForwardAllowlist,
   type ForwardAllowlist,
   type HostLookup,
+  unforwardablePort,
 } from "./forward-allowlist";
 import { type PreflightApi, runPreflight } from "./preflight";
 import type { RelayTimings } from "./relay-connection";
@@ -113,6 +114,12 @@ export const runSwarmLocal = async (
     ...(deps.lookup ? { lookup: deps.lookup } : {}),
   });
   const { gitState } = preflight;
+  if (preflight.untrackedFiles.length > 0) {
+    output.notice(describeUntrackedFiles(preflight.untrackedFiles));
+  }
+  output.notice(
+    `The cloud agent can reach everything served on ${describeForwarding(allowlist)}, not just your app's pages: forward only what you're happy for it to read.`,
+  );
   const sourceBackend =
     deps.createSourceBackend?.(gitState) ??
     new LocalSourceBackend(gitState.repoRoot, gitState.baseSha);
@@ -229,7 +236,7 @@ export const runSwarmLocal = async (
         }
       },
       onBlockedLocalPort: (port) => {
-        if (blockedLocalPorts.has(port)) {
+        if (blockedLocalPorts.has(port) || unforwardablePort(port) != null) {
           return;
         }
         blockedLocalPorts.add(port);
@@ -416,6 +423,14 @@ const describeForwarding = (allowlist: ForwardAllowlist): string => {
     );
   }
   return targets.join(", ");
+};
+
+const MAX_UNTRACKED_FILES_NAMED = 5;
+
+const describeUntrackedFiles = (paths: string[]): string => {
+  const named = paths.slice(0, MAX_UNTRACKED_FILES_NAMED).join(", ");
+  const more = paths.length - MAX_UNTRACKED_FILES_NAMED;
+  return `The agents can also read ${paths.length} untracked ${paths.length === 1 ? "file" : "files"}: ${named}${more > 0 ? ` and ${more} more` : ""}. Delete, commit or gitignore any you don't want sent to Meticulous.`;
 };
 
 const secondsUntil = (deadlineMs: number): number =>

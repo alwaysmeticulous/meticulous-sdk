@@ -1,5 +1,12 @@
 # @alwaysmeticulous/sentry
 
+## 3.17.0
+
+### Patch Changes
+
+- Updated dependencies [[`9b6568d`](https://github.com/alwaysmeticulous/meticulous/commit/9b6568d3feea5e74bba372410665eb7c3356a65c), [`62ebdfb`](https://github.com/alwaysmeticulous/meticulous/commit/62ebdfbd4c0b09b5c8e73c751931de4715da418c), [`138b98c`](https://github.com/alwaysmeticulous/meticulous/commit/138b98cc68746fb715ff39167b94728c40ef63b6)]:
+  - @alwaysmeticulous/common@3.17.0
+
 ## 3.16.0
 
 ### Patch Changes

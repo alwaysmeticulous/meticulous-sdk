@@ -19,6 +19,10 @@ interface ZstdStreamOptions {
 interface ZstdBindings {
   createZstdCompress: (options?: ZstdStreamOptions) => Transform;
   createZstdDecompress: (options?: ZstdStreamOptions) => Transform;
+  zstdDecompress: (
+    buf: Buffer,
+    callback: (error: Error | null, result: Buffer) => void,
+  ) => void;
   constants: {
     ZSTD_c_compressionLevel: number;
     ZSTD_c_checksumFlag: number;
@@ -29,7 +33,8 @@ const getZstdBindings = (): ZstdBindings | null => {
   const bindings = zlib as unknown as Partial<ZstdBindings>;
   if (
     typeof bindings.createZstdCompress !== "function" ||
-    typeof bindings.createZstdDecompress !== "function"
+    typeof bindings.createZstdDecompress !== "function" ||
+    typeof bindings.zstdDecompress !== "function"
   ) {
     return null;
   }
@@ -116,3 +121,17 @@ const createZstdDecompressStream = ({
   requireZstdBindings().createZstdDecompress(
     chunkSize != null ? { chunkSize } : {},
   );
+
+/** Decompresses a zstd buffer on libuv's thread pool. */
+export const decompressZstd = async (input: Buffer): Promise<Buffer> => {
+  const bindings = requireZstdBindings();
+  return await new Promise<Buffer>((resolve, reject) => {
+    bindings.zstdDecompress(input, (error, result) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve(result);
+    });
+  });
+};

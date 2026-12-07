@@ -72,6 +72,8 @@ export {
   TestRunData,
   TestRunDataLocations,
   TestRun,
+  isBaseRun,
+  isBaseOrAnySessionPoolRun,
   isNonEagerSessionPool,
   isSessionPool,
   TestRunNetworkPatchingResult,
@@ -240,3 +242,16 @@ export {
   ChunkedDownloadResponse,
   DownloadDeploymentResponse,
 } from "./sdk-bundle-api/sdk-to-bundle/deployment-download-response";
+export type {
+  FullStackComponent,
+  FullStackConfig,
+  FullStackHostRoute,
+  FullStackInterception,
+  FullStackOutbound,
+  FullStackPathRoute,
+  FullStackPostgresService,
+  FullStackRoute,
+  FullStackRuntime,
+  FullStackService,
+  FullStackServiceTechnology,
+} from "./full-stack.types";

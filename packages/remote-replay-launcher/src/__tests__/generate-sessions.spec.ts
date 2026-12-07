@@ -7,6 +7,7 @@ import { generateSessions } from "../generate-sessions";
 import { uploadBuild } from "../upload-build";
 
 const info = vi.hoisted(() => vi.fn());
+const warn = vi.hoisted(() => vi.fn());
 vi.mock("@alwaysmeticulous/client", () => ({
   completeAgenticSessionGeneration: vi.fn(),
   createClient: vi.fn(),
@@ -16,7 +17,7 @@ vi.mock("@alwaysmeticulous/common", () => ({
   initLogger: () => ({
     debug: vi.fn(),
     info,
-    warn: vi.fn(),
+    warn,
     error: vi.fn(),
   }),
 }));
@@ -343,5 +344,85 @@ describe("launch host rewrite override", () => {
         hostRewriteRegex: "(^|\\.)example\\.com$",
       }),
     );
+  });
+});
+
+describe("generateSessions full-stack config", () => {
+  const fullStack = {
+    components: [{ name: "grafana", runtime: "go" as const }],
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(createClient).mockReturnValue({} as never);
+    vi.mocked(uploadBuild).mockResolvedValue({
+      deploymentId: "deployment123",
+      uploadId: "upload123",
+      imageReference: "registry.example/app:upload123",
+    });
+    vi.mocked(completeAgenticSessionGeneration).mockResolvedValue({
+      agenticRunId: "run123",
+      swarmKind: "full-stack",
+    });
+  });
+
+  it("puts the config on a deployment target and reports the run's kind", async () => {
+    const result = await generateSessions({
+      apiToken: "token",
+      deploymentId: "deployment123",
+      commitSha: "abc123",
+      fullStack,
+    });
+
+    expect(completeAgenticSessionGeneration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        appTarget: {
+          type: "deployment",
+          projectDeploymentId: "deployment123",
+          fullStack,
+        },
+      }),
+    );
+    expect(result.swarmKind).toBe("full-stack");
+  });
+
+  it("puts the config on a freshly uploaded container target", async () => {
+    await generateSessions({
+      apiToken: "token",
+      localImageTag: "app:head",
+      commitSha: "abc123",
+      fullStack,
+    });
+
+    expect(completeAgenticSessionGeneration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        appTarget: expect.objectContaining({
+          type: "container",
+          projectDeploymentId: "deployment123",
+          fullStack,
+        }),
+      }),
+    );
+  });
+
+  it("refuses a config without a container, or beside a backend or local mocks", async () => {
+    await expect(
+      generateSessions({
+        apiToken: "token",
+        assetsDirectory: "dist",
+        commitSha: "abc123",
+        fullStack,
+      }),
+    ).rejects.toThrow("fullStack needs a container");
+    await expect(
+      generateSessions({
+        apiToken: "token",
+        deploymentId: "deployment123",
+        commitSha: "abc123",
+        enableLocalMocks: true,
+        fullStack,
+      }),
+    ).rejects.toThrow("cannot be combined");
+    expect(completeAgenticSessionGeneration).not.toHaveBeenCalled();
   });
 });

@@ -1,8 +1,8 @@
-import { METICULOUS_SETUP_CALENDLY_LINK } from "src/lib/next/next.constants";
+import { METICULOUS_SETUP_CALENDLY_LINK } from "src/lib/app.constants";
 import {
+  ADDITIONAL_GUIDES,
   INSTALLATION_INSTRUCTIONS_ANCHOR,
   INSTALL_RECORDER_AS_NPM_DEPENDENCY_INSTALLATION_INSTRUCTIONS_URL,
-  NEXTJS_APP_ROUTER_ADDITIONAL_SETUP_URL,
 } from "src/lib/utils/internal-urls/docs-urls.utils";
 import { SNIPPET_URL } from "../recorder-snippets/constants";
 import { nextJsInstructions } from "../recorder-snippets/script-based-instructions/next-js-instructions";
@@ -46,7 +46,7 @@ ${nextJsInstructions("Head")}
 
 ${POST_TAB_CONTENT}
 {% /tab %}
-{% tab label="NextJS with the /app directory" %}
+{% tab label="NextJS with the /app directory" href="${ADDITIONAL_GUIDES.GETTING_STARTED_SSR_TESTING_URL}" %}
 ## Installing on NextJS with the /app directory
 
 ${scriptRequirementsCalloutCard({ isNextJs: "yes" })}
@@ -56,7 +56,7 @@ you can add one within the \`<html>\` tag.
 
 ${nextJsInstructions("head")}
 
-After adding the snippet you'll need to follow a [few additional steps](${NEXTJS_APP_ROUTER_ADDITIONAL_SETUP_URL}) to ensure Meticulous can
+After adding the snippet you'll need to follow a [few additional steps](${ADDITIONAL_GUIDES.GETTING_STARTED_SSR_TESTING_URL}) to ensure Meticulous can
 correctly test your app.
 
 ${POST_TAB_CONTENT}

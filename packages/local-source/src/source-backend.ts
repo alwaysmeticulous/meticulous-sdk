@@ -5,6 +5,14 @@ export interface AgenticChangedFile {
   status?: string;
   /** Present only when the project declares a path scope and this file is outside it. */
   outOfProjectScope?: boolean;
+  /**
+   * Present only when change analysis leaves this file out of the preplan as
+   * another application's: outside the project's monorepo path lists, and
+   * neither a lockfile nor a build input. A narrower subset of
+   * `outOfProjectScope`, which the root planner only labels: these files are
+   * safe to drop because no app under test is built from them.
+   */
+  outOfPreplanScope?: boolean;
 }
 
 /**

@@ -9,5 +9,5 @@
     "outDir": "./dist"
   },
   "include": ["scripts"],
-  "exclude": ["node_modules", "dist", ".next"]
+  "exclude": ["node_modules", "dist"]
 }

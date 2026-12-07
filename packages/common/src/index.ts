@@ -59,8 +59,10 @@ export { getVirtualTimeOrder } from "./virtual-time-order.utils";
 export {
   createTarArchiveDecompression,
   createZstdCompressStream,
+  decompressZstd,
   isTarArchiveType,
   isZstdSupported,
 } from "./archive-compression.utils";
 export type { TarArchiveDecompression } from "./archive-compression.utils";
 export { ZstdFirstFrameFilter } from "./zstd-frame-check";
+export { launchBrowserTiedToThisProcess } from "./browser-lifetime";

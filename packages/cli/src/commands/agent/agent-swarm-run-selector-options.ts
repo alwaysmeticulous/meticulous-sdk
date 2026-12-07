@@ -55,10 +55,10 @@ export const swarmRunSelectorBuilder = {
   },
   swarmKind: {
     string: true,
-    choices: ["regular", "preview-url"],
+    choices: ["regular", "preview-url", "full-stack"],
     conflicts: ["swarmRunId"],
     description:
-      "With a commit, test run or pull request lookup: whose run to look up, regular or preview-url (runs launched with `ci agent-test --previewUrlAgentSwarm` against a live preview). When omitted, the regular run, or the preview-url run when the commit has no regular one.",
+      "With a commit, test run or pull request lookup: whose run to look up: regular, preview-url (runs launched with `ci agent-test --previewUrlAgentSwarm` against a live preview) or full-stack (runs launched with `ci agent-test --fullStackConfigFile`, which start the app with its own services). When omitted, the regular run, or when the commit has none, its preview-url run, else its full-stack run.",
   },
 } as const;
 

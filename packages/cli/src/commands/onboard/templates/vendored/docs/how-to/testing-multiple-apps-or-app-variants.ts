@@ -1,4 +1,4 @@
-import { METICULOUS_SUPPORT_EMAIL } from "src/lib/next/next.constants";
+import { METICULOUS_SUPPORT_EMAIL } from "src/lib/app.constants";
 import { BASE_URL_EXPLANATION_URL } from "src/lib/utils/internal-urls/docs-urls.utils";
 
 export const document = `---

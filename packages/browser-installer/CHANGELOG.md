@@ -1,5 +1,11 @@
 # @alwaysmeticulous/browser-installer
 
+## 3.17.0
+
+### Patch Changes
+
+- [#20592](https://github.com/alwaysmeticulous/meticulous/pull/20592) [`62ebdfb`](https://github.com/alwaysmeticulous/meticulous/commit/62ebdfbd4c0b09b5c8e73c751931de4715da418c) Thanks [@narobertson42](https://github.com/narobertson42)! - The published packages no longer include compiled tests, and the CLI no longer ships its source maps, which shrinks the CLI download by about a third.
+
 ## 3.16.0
 
 ### Patch Changes

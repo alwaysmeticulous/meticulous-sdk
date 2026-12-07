@@ -1,7 +1,10 @@
 import { mkdir, readFile, writeFile } from "fs/promises";
 import { join } from "path";
 import { ensureBrowser } from "@alwaysmeticulous/browser-installer";
-import { initLogger } from "@alwaysmeticulous/common";
+import {
+  initLogger,
+  launchBrowserTiedToThisProcess,
+} from "@alwaysmeticulous/common";
 import type { Browser, Page, PuppeteerNode } from "puppeteer-core";
 import puppeteer, { launch } from "puppeteer-core";
 import type { RecordSessionOptions, RecordStorageToSeed } from "../types";
@@ -96,7 +99,7 @@ export const recordSession = async ({
   }
 
   const executablePath = await ensureBrowser();
-  const browser: Browser = await launch({
+  const browser: Browser = await launchBrowserTiedToThisProcess(launch, {
     executablePath,
     defaultViewport,
     headless: headless ?? false,

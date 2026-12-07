@@ -14,6 +14,7 @@ import {
 import type { MeticulousClient, OAuthProject } from "@alwaysmeticulous/client";
 import chalk from "chalk";
 import { CliUserError } from "../../utils/cli-user-error";
+import { isPromptForceClosed } from "../../utils/prompt-force-closed";
 import {
   fetchAccessibleProjects,
   formatProjectSlug,
@@ -60,7 +61,7 @@ export const resolveOnboardProject = async (options: {
     }
     return await getProject(client, selectedId);
   } catch (error) {
-    if (error instanceof CliUserError) {
+    if (error instanceof CliUserError || isPromptForceClosed(error)) {
       throw error;
     }
     console.log(

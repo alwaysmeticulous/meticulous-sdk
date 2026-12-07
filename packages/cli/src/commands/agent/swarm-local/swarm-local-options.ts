@@ -10,7 +10,7 @@ import {
 } from "node:path";
 import type { SourceBackend } from "@alwaysmeticulous/local-source";
 import { CliUserError } from "../../../utils/cli-user-error";
-import { isLoopbackAppUrl } from "./forward-allowlist";
+import { isLoopbackAppUrl, unforwardablePort } from "./forward-allowlist";
 import { SWARM_LOCAL_EXIT_CODES } from "./run-outcome";
 
 export const MAX_FLOWS = 8;
@@ -88,6 +88,7 @@ export const parseSwarmLocalOptions = (
   }
   const appUrl = parseAppUrl(options.appUrl);
   const appPort = portOf(appUrl);
+  refuseUnforwardablePort(`--appUrl's port ${appPort}`, appPort);
   const allowPorts = (options.allowPort ?? []).map(parsePort);
   if (allowPorts.length > MAX_ALLOWED_PORTS) {
     throw new SwarmLocalUsageError(
@@ -162,7 +163,17 @@ const parsePort = (value: string | number): number => {
       `--allowPort ${JSON.stringify(String(value))} is not a port; pass a number from 1 to 65535.`,
     );
   }
+  refuseUnforwardablePort(`--allowPort ${port}`, port);
   return port;
+};
+
+const refuseUnforwardablePort = (subject: string, port: number): void => {
+  const unforwardable = unforwardablePort(port);
+  if (unforwardable != null) {
+    throw new SwarmLocalUsageError(
+      `${subject} is ${unforwardable}: anything that reaches it can run code on this machine, so it's never forwarded.`,
+    );
+  }
 };
 
 const HOSTNAME_PATTERN =

@@ -1,5 +1,9 @@
 import { ensureBrowser } from "@alwaysmeticulous/browser-installer";
-import { defer, initLogger } from "@alwaysmeticulous/common";
+import {
+  defer,
+  initLogger,
+  launchBrowserTiedToThisProcess,
+} from "@alwaysmeticulous/common";
 import chalk from "chalk";
 import type { Logger } from "loglevel";
 import type { Browser, Page } from "puppeteer-core";
@@ -85,7 +89,7 @@ export const recordLoginFlowSession = async ({
   const defaultViewport = width && height ? { width, height } : null;
 
   const executablePath = await ensureBrowser();
-  const browser: Browser = await launch({
+  const browser: Browser = await launchBrowserTiedToThisProcess(launch, {
     executablePath,
     defaultViewport,
     headless: false,

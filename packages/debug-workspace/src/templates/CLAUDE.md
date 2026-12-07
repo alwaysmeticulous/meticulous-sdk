@@ -30,10 +30,13 @@ the `debug-data/` subdirectory.
 - **`debug-data/context.json`** -- Index of IDs, paths, metadata, and what data is available
   in this workspace. Read this first.
 - **`debug-data/`** -- All downloaded replay data, session recordings, diffs, and
-pre-computed analysis artifacts.
+  pre-computed analysis artifacts.
+
 <!-- if-local-cli -->
+
 - **`project-repo/`** -- (Optional) Your codebase checked out at the relevant commit.
-Only present if the command was run from within a git repository.
+  Only present if the command was run from within a git repository.
+
 <!-- end-if-local-cli -->
 
 ## debug-data/ Contents
@@ -84,10 +87,14 @@ Each replay directory (`debug-data/replays/<role>/<replayId>/`) contains:
   Paths are the bundle's source paths, which can differ from repo paths; `coverage-diff/` has the
   repo-mapped comparison. Use this file for code the PR didn't change.
 - `mapped-per-screenshot-js-coverage/<screenshotId>.json` -- Same format, for the code that ran
-up to each screenshot. Use this to localize which code ran around a specific diff.
+  up to each screenshot. Use this to localize which code ran around a specific diff.
+
 <!-- if-snapshot-assets -->
+
 - `snapshotted-assets/` -- Static assets (JS/CSS) that were captured and used during replay.
+
 <!-- end-if-snapshot-assets -->
+
 - `screenshots/<name>.metadata.json` -- Per-screenshot metadata, including the captured `before.dom`
   (full HTML at screenshot time) and `before.relevantStylesheetContent`, the CSS rules that applied
   to that DOM: the evidence for a style-only difference (e.g. `jq -r '.before.relevantStylesheetContent'`,
@@ -156,11 +163,14 @@ Per-replay generated summaries:
   `grep -i 'error' logs-index/head-abc.txt` for keyword search,
   `grep 'vt=7648' logs-index/head-abc.txt` for events at a specific virtual time.
 - `debug-data/screenshot-timeline-context/<role>-<replayId>-<screenshotId>.txt` -- Events
-surrounding each screenshot in virtual time order (30 before, 10 after), each with its
-`timeline.ndjson` index. The screenshot line is marked with `>>>`. Use these to understand what happened right before a screenshot.
+  surrounding each screenshot in virtual time order (30 before, 10 after), each with its
+  `timeline.ndjson` index. The screenshot line is marked with `>>>`. Use these to understand what happened right before a screenshot.
+
 <!-- if-snapshot-assets -->
+
 - `debug-data/formatted-assets/<role>/<replayId>/` -- Pretty-printed JS/CSS from
-`snapshotted-assets/`. Use these instead of the originals.
+  `snapshotted-assets/`. Use these instead of the originals.
+
 <!-- end-if-snapshot-assets -->
 
 ### Diff Files (only when comparing replays)
@@ -207,14 +217,18 @@ These files are only generated when comparing replays.
   under the bundle's source paths. Only generated for a replay diff.
 
 - `debug-data/coverage-diff/<headReplayId>-vs-<baseReplayId>.pr-diff.txt` -- **Read this to see
-which changed lines ran.** `pr-diff.txt`'s browser files (so not the generated or very large
-files moved to `pr-diff.omitted.txt`), each line prefixed with `ran` (the
-added line ran in head, or the removed line ran in base), `no` (it didn't), `?` (unknown: a
-file the PR deleted or moved) or blank (an unchanged line). Whole-replay coverage only.
+  which changed lines ran.** `pr-diff.txt`'s browser files (so not the generated or very large
+  files moved to `pr-diff.omitted.txt`), each line prefixed with `ran` (the
+  added line ran in head, or the removed line ran in base), `no` (it didn't), `?` (unknown: a
+  file the PR deleted or moved) or blank (an unchanged line). Whole-replay coverage only.
+
 <!-- if-snapshot-assets -->
+
 - `debug-data/assets-diffs/<id>.txt` -- Comparison of snapshotted asset file lists between head
-and base (added/removed/changed by content hash). Not generated if assets are identical.
+  and base (added/removed/changed by content hash). Not generated if assets are identical.
+
 <!-- end-if-snapshot-assets -->
+
 - `debug-data/dom-diffs/<headReplayId>-vs-<baseReplayId>-<screenshotBaseName>.diff` -- **Start
   here for DOM changes.** Unified diff with 3 lines of context per hunk of the HEAD vs BASE
   DOM at a specific screenshot, identical to the diff shown in the Meticulous product. Only
@@ -272,13 +286,16 @@ to diffing the two `screenshots/<baseName>.html` files directly.
   repeats of an identical request (most are 0), so select an entry by URL and `startedDateTime`,
   or read its bodies from `session-requests/<sessionId>/<n>.txt` instead.
 - `debug-data/test-run/<testRunId>.json` -- Test run configuration, results, commit SHA, and status.
+
 <!-- if-pr-description -->
+
 - `debug-data/pr-description.txt` -- Pull request description/body.
   <!-- end-if-pr-description -->
   <!-- if-pr-diff -->
 - `debug-data/pr-diff.txt` -- Source code changes between the base and head commits. Generated
-files (lockfiles, generated code, snapshots, build output) and files with over 3000 lines of
-diff are moved to `debug-data/pr-diff.omitted.txt` and listed at the top.
+  files (lockfiles, generated code, snapshots, build output) and files with over 3000 lines of
+  diff are moved to `debug-data/pr-diff.omitted.txt` and listed at the top.
+
 <!-- end-if-pr-diff -->
 
 ## Key `context.json` fields
@@ -348,16 +365,20 @@ replay), and drop into phase 4 only as needed.
 5. **Errors** -- read `debug-data/errors-diff/`. A `head-only` uncaught error before the
    screenshot usually explains a broken or missing UI.
 6. **Network** -- grep `debug-data/network-log/` for loose matches (`match=loose:`,
-`SERVED-OTHER-URL`, `PARTIAL-BATCH`), `repair=` and failed requests before the screenshot
-(see 3b below).
+   `SERVED-OTHER-URL`, `PARTIAL-BATCH`), `repair=` and failed requests before the screenshot
+   (see 3b below).
+
 <!-- if-pr-description -->
+
 7. **PR description** -- read `debug-data/pr-description.txt` to understand the intended
    change that triggered this test run.
    <!-- end-if-pr-description -->
    <!-- if-pr-diff -->
 8. **PR diff** -- read the parts of `debug-data/pr-diff.txt` that touch the code behind the
-changed UI (grep it by file and symbol names from the DOM diff).
+   changed UI (grep it by file and symbol names from the DOM diff).
+
 <!-- end-if-pr-diff -->
+
 9. **Coverage** -- read `debug-data/coverage-diff/<pair>.txt` to check whether the changed code
    ran at all, and which files ran in only one replay, then `<pair>.pr-diff.txt` for which of
    the changed lines ran.
@@ -422,14 +443,20 @@ network matching, not from a real code regression.
 13. **Virtual time progression** -- `diff` on `debug-data/vt-progression/` files to find
     where head and base diverge.
 14. **Wall-clock timing** -- `logs.concise.txt` has real timestamps next to virtual ones,
-for races between virtual and real time.
+    for races between virtual and real time.
+
 <!-- if-snapshot-assets -->
+
 15. **Assets** -- `debug-data/assets-diffs/` for snapshotted JS/CSS diffs,
-`debug-data/formatted-assets/` for pretty-printed bundles.
+    `debug-data/formatted-assets/` for pretty-printed bundles.
+
 <!-- end-if-snapshot-assets -->
+
 16. **Session data** -- `debug-data/session-summaries/<sessionId>.txt` first; only read raw
-`sessions/<id>/data.json` for specific request bodies or event selectors.
+    `sessions/<id>/data.json` for specific request bodies or event selectors.
+
 <!-- if-local-cli -->
+
 17. **Project source** -- `project-repo/` when present.
     <!-- if-snapshot-assets -->
         For third-party library code, use `debug-data/formatted-assets/`.
@@ -446,9 +473,13 @@ than diffing their files yourself.
 ## Rules
 
 - This workspace is for analysis and investigation. Focus on understanding root causes.
+
 <!-- if-local-cli -->
+
 - When referencing files, use paths relative to this workspace root.
+
 <!-- end-if-local-cli -->
+
 - Prefer `logs.deterministic.filtered.txt` over `logs.deterministic.txt` for general
   investigation. Use the raw version only when you need unmodified output.
 - Prefer `logs.deterministic.txt` over `logs.concise.txt` when comparing between replays,

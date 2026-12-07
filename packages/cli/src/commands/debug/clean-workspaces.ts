@@ -1,8 +1,12 @@
 import { existsSync, readdirSync, rmSync, statSync } from "fs";
 import { join } from "path";
+import { isInteractiveContext } from "@alwaysmeticulous/client";
 import { getDebugSessionsDir } from "@alwaysmeticulous/debug-workspace";
 import chalk from "chalk";
-import inquirer from "inquirer";
+import checkbox from "@inquirer/checkbox";
+import confirm from "@inquirer/confirm";
+import select from "@inquirer/select";
+import { CliUserError } from "../../utils/cli-user-error";
 
 interface CleanWorkspacesOptions {
   all?: boolean;
@@ -50,18 +54,20 @@ export const cleanWorkspaces = async (
     return;
   }
 
-  const { action } = await inquirer.prompt<{ action: string }>([
-    {
-      type: "list",
-      name: "action",
-      message: "What would you like to do?",
-      choices: [
-        { name: "Delete all workspaces", value: "all" },
-        { name: "Select workspaces to delete", value: "select" },
-        { name: "Cancel", value: "cancel" },
-      ],
-    },
-  ]);
+  if (!isInteractiveContext()) {
+    throw new CliUserError(
+      "There is no interactive terminal to choose which workspaces to delete. Re-run with `--all` to delete them all.",
+    );
+  }
+
+  const action = await select({
+    message: "What would you like to do?",
+    choices: [
+      { name: "Delete all workspaces", value: "all" },
+      { name: "Select workspaces to delete", value: "select" },
+      { name: "Cancel", value: "cancel" },
+    ],
+  });
 
   if (action === "cancel") {
     console.log("No workspaces deleted.");
@@ -69,16 +75,12 @@ export const cleanWorkspaces = async (
   }
 
   if (action === "all") {
-    const { confirm } = await inquirer.prompt<{ confirm: boolean }>([
-      {
-        type: "confirm",
-        name: "confirm",
-        message: `Delete all ${entries.length} workspace(s) (${formatSize(totalSize)})?`,
-        default: false,
-      },
-    ]);
+    const confirmed = await confirm({
+      message: `Delete all ${entries.length} workspace(s) (${formatSize(totalSize)})?`,
+      default: false,
+    });
 
-    if (!confirm) {
+    if (!confirmed) {
       console.log("No workspaces deleted.");
       return;
     }
@@ -91,17 +93,13 @@ export const cleanWorkspaces = async (
   }
 
   if (action === "select") {
-    const { selected } = await inquirer.prompt<{ selected: string[] }>([
-      {
-        type: "checkbox",
-        name: "selected",
-        message: "Select workspaces to delete:",
-        choices: workspaceInfos.map((ws) => ({
-          name: `${ws.name}  (${formatSize(ws.size)})`,
-          value: ws.path,
-        })),
-      },
-    ]);
+    const selected = await checkbox({
+      message: "Select workspaces to delete:",
+      choices: workspaceInfos.map((ws) => ({
+        name: `${ws.name}  (${formatSize(ws.size)})`,
+        value: ws.path,
+      })),
+    });
 
     if (selected.length === 0) {
       console.log("No workspaces selected.");

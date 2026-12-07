@@ -14,6 +14,7 @@ import { CliUserError } from "../../utils/cli-user-error";
 import { resolveProjectIdentifier } from "../../utils/resolve-project-identifier";
 import { assertValidDeploymentIdArg } from "../agent/trigger-test-run.command";
 import { printJson } from "../../command-utils/print-json";
+import { readFullStackConfig } from "../../command-utils/parse-full-stack-config";
 import {
   resolveCheckedOutCommit,
   resolveUploadSource,
@@ -71,10 +72,13 @@ interface Options {
   instructionsFile?: string | undefined;
   egressRule?: string[] | undefined;
   hostRewriteRegex?: string | undefined;
+  neverFallBackToLocalMocks?: boolean | undefined;
   enableLocalMocks?: boolean | undefined;
   containerPort?: number | undefined;
   containerEnv?: ContainerEnvVariable[] | undefined;
   containerHealthCheckEndpoint?: string | undefined;
+  fullStackConfig?: string | undefined;
+  fullStackConfigFile?: string | undefined;
   dryRun?: boolean;
   json?: boolean;
 }
@@ -99,10 +103,13 @@ const handler = async ({
   instructionsFile,
   egressRule,
   hostRewriteRegex,
+  neverFallBackToLocalMocks,
   enableLocalMocks,
   containerPort,
   containerEnv,
   containerHealthCheckEndpoint,
+  fullStackConfig,
+  fullStackConfigFile,
   dryRun,
   json,
 }: Options): Promise<void> => {
@@ -222,6 +229,25 @@ const handler = async ({
       "--backendUrlEnvVariable is only supported with --localImageTag.",
     );
   }
+  const fullStack = readFullStackConfig({
+    inline: fullStackConfig,
+    file: fullStackConfigFile,
+  });
+  if (fullStack != null && (assetsDir || previewUrl)) {
+    throw new CliUserError(
+      "--fullStackConfig and --fullStackConfigFile need a container: --localImageTag, or the --deploymentId of an uploaded container.",
+    );
+  }
+  if (fullStack != null && (backendUrl || enableLocalMocks)) {
+    throw new CliUserError(
+      "--fullStackConfig and --fullStackConfigFile cannot be combined with --backendUrl or --enableLocalMocks.",
+    );
+  }
+  if (fullStack != null && previewUrlAgentSwarm) {
+    throw new CliUserError(
+      "--fullStackConfig and --fullStackConfigFile cannot be combined with --previewUrlAgentSwarm.",
+    );
+  }
   // The /api default moves from the yargs option into the handler so a
   // container target defaults to env-var-only injection; an explicit
   // --backendProxyPaths opts into the same-origin fronting proxy.
@@ -266,6 +292,7 @@ const handler = async ({
       backendUrl,
       appPort,
       enableLocalMocks,
+      neverFallBackToLocalMocks,
     },
   });
 
@@ -315,6 +342,7 @@ const handler = async ({
       ...(instructionsFile ? { instructionsFile } : {}),
       ...(egressRules ? { egressRules } : {}),
       ...(hostRewriteRegex == null ? {} : { hostRewriteRegex }),
+      ...(neverFallBackToLocalMocks ? { mockFallback: false } : {}),
       enableLocalMocks,
       containerPort,
       containerEnv,
@@ -330,6 +358,7 @@ const handler = async ({
         : {}),
       ...(backendUrlEnvVariable ? { backendUrlEnvVariable } : {}),
       ...(appPort != null ? { appPort } : {}),
+      ...(fullStack == null ? {} : { fullStack }),
       ...projectIdentifier,
     });
   } catch (error) {
@@ -352,6 +381,16 @@ const handler = async ({
     // An older backend ignores the kind it doesn't know.
     logger.warn(
       "This Meticulous backend launched a regular Agent swarm run: it doesn't support --previewUrlAgentSwarm yet.",
+    );
+  }
+  if (
+    fullStack != null &&
+    swarmRunId != null &&
+    result.swarmKind !== "full-stack"
+  ) {
+    // An older backend keeps the fields it doesn't know without acting on them.
+    logger.warn(
+      "This Meticulous backend launched a regular Agent swarm run: it doesn't support --fullStackConfig yet.",
     );
   }
   if (json) {

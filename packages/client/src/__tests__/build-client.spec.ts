@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import type * as Common from "@alwaysmeticulous/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildClient } from "../client";
@@ -155,5 +156,34 @@ describe("buildClient query params", () => {
     const client = buildClient("token-abc", { debug: () => {} } as never);
     await client.get("agent/thing", { params: { limit: "0" } });
     expect(new URL(urlOfLastCall()).searchParams.get("limit")).toBe("0");
+  });
+});
+
+describe("buildClient failed request", () => {
+  it("keeps the API token and request body out of the thrown error", async () => {
+    meticulousFetch.mockReset();
+    meticulousFetch.mockResolvedValue({
+      ...okResponse(),
+      ok: false,
+      status: 413,
+      statusText: "Payload Too Large",
+      json: () => ({ message: "request entity too large" }),
+    });
+    const client = buildClient("secret-token-123", {
+      debug: () => {},
+    } as never);
+
+    const error: unknown = await client
+      .post("project-deployments/push-urls", { urls: ["secret-body-marker"] })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(Error);
+    for (const rendered of [
+      JSON.stringify(error),
+      inspect(error, { depth: null }),
+    ]) {
+      expect(rendered).not.toContain("secret-token-123");
+      expect(rendered).not.toContain("secret-body-marker");
+    }
   });
 });

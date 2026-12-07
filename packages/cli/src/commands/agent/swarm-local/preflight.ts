@@ -28,6 +28,8 @@ interface PreflightResult {
   project: { id: string; slug: string };
   gitState: LocalGitState;
   changedFileCount: number;
+  /** Untracked files the run serves whole, for the developer to check. */
+  untrackedFiles: string[];
 }
 
 interface PreflightReporter {
@@ -66,14 +68,23 @@ export const runPreflight = async ({
   reporter.passed(`${appUrl.origin} is up`);
 
   const gitState = await checkGitState({ repoDir, resolveGitState });
-  const { files } = await new LocalSourceBackend(
+  const sourceBackend = new LocalSourceBackend(
     gitState.repoRoot,
     gitState.baseSha,
-  ).changedFiles();
+  );
+  const [{ files }, untrackedFiles] = await Promise.all([
+    sourceBackend.changedFiles(),
+    sourceBackend.untrackedFiles(),
+  ]);
   reporter.passed(
     `Change: ${files.length} ${files.length === 1 ? "file" : "files"} vs ${gitState.baseSha.slice(0, 12)}${gitState.dirty ? " (uncommitted edits included)" : ""}`,
   );
-  return { ...access, gitState, changedFileCount: files.length };
+  return {
+    ...access,
+    gitState,
+    changedFileCount: files.length,
+    untrackedFiles,
+  };
 };
 
 const checkAccess = async ({

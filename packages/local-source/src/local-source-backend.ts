@@ -1,6 +1,7 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { readHunks, readLineRange, truncateToBytes } from "./bounded-reads";
+import { withoutUnservablePaths } from "./content-filters";
 import { hasSymlinkComponent, pathsThroughSymlinks } from "./symlinks";
 import { normalizeRepoPath, type FileChangesLookup } from "./file-changes";
 import {
@@ -11,12 +12,14 @@ import {
 } from "./ripgrep-search";
 import {
   exactPathspec,
+  isCommittablePath,
   isNotFound,
+  isTrackedPath,
   listCommittablePaths,
+  listUntrackedPaths,
   runGit,
   parseNameStatus,
   RAW_DIFF_OPTIONS,
-  splitNull,
 } from "./run-command";
 import {
   normalizeSearchPath,
@@ -73,7 +76,7 @@ export class LocalSourceBackend implements SourceBackend {
   }
 
   async changedFiles(): Promise<{ files: AgenticChangedFile[] }> {
-    const [diffOutput, untrackedOutput] = await Promise.all([
+    const [diffOutput, untracked] = await Promise.all([
       runGit(this.rootDir, [
         "diff",
         "--name-status",
@@ -82,21 +85,33 @@ export class LocalSourceBackend implements SourceBackend {
         "-z",
         this.baseRef,
       ]),
-      runGit(this.rootDir, [
-        "ls-files",
-        "--others",
-        "--exclude-standard",
-        "-z",
-      ]),
+      listUntrackedPaths(this.rootDir),
     ]);
     const files = parseNameStatus(diffOutput);
     const knownPaths = new Set(files.map(({ filename }) => filename));
-    for (const filename of splitNull(untrackedOutput)) {
+    for (const filename of untracked) {
       if (!knownPaths.has(filename)) {
         files.push({ filename, status: "added" });
       }
     }
-    return { files: files.filter(({ filename }) => !isSecretPath(filename)) };
+    const servable = new Set(
+      await withoutUnservablePaths(
+        this.rootDir,
+        files.map(({ filename }) => filename),
+      ),
+    );
+    return { files: files.filter(({ filename }) => servable.has(filename)) };
+  }
+
+  /**
+   * The untracked files git would commit that the run serves, whole: often
+   * scratch files the developer didn't mean to share.
+   */
+  async untrackedFiles(): Promise<string[]> {
+    return withoutUnservablePaths(
+      this.rootDir,
+      await listUntrackedPaths(this.rootDir),
+    );
   }
 
   fileChanges() {
@@ -284,7 +299,8 @@ export class LocalSourceBackend implements SourceBackend {
     const byPath = new Map<string, string>();
     let remainingBytes = MAX_FILE_CHANGES_BYTES;
     for (const { filename, status } of files) {
-      const untracked = status === "added" && !(await this.isTracked(filename));
+      const untracked =
+        status === "added" && !(await isTrackedPath(this.rootDir, filename));
       const { hunks, bytes } = await readHunks({
         cwd: this.rootDir,
         args: untracked
@@ -382,8 +398,9 @@ export class LocalSourceBackend implements SourceBackend {
   }
 
   private async sourcePaths(): Promise<string[]> {
-    const sourcePaths = (await listCommittablePaths(this.rootDir)).filter(
-      (path) => !isSecretPath(path),
+    const sourcePaths = await withoutUnservablePaths(
+      this.rootDir,
+      await listCommittablePaths(this.rootDir),
     );
     this.servablePathsPromise = Promise.resolve(new Set(sourcePaths));
     this.refusedPaths = new Set();
@@ -393,7 +410,8 @@ export class LocalSourceBackend implements SourceBackend {
   /**
    * Only files git would commit are served, as repo-server serves only the
    * pushed tree: never ignored files such as `.env.local`, nor secrets such as
-   * an unignored `.env` ({@link isSecretPath}), and never a path
+   * an unignored `.env` ({@link isSecretPath}), nor a file whose checkout a
+   * filter driver such as git-crypt decrypts, and never a path
    * through a symlink (the file itself or any directory above it) unless the
    * path it resolves to is servable too, so a link can't reach an ignored
    * file or lead out of the repository.
@@ -455,34 +473,15 @@ export class LocalSourceBackend implements SourceBackend {
     if (this.refusedPaths.has(path)) {
       return false;
     }
-    const listed = splitNull(
-      await runGit(this.rootDir, [
-        "ls-files",
-        "--cached",
-        "--others",
-        "--exclude-standard",
-        "-z",
-        "--",
-        ...exactPathspec(path),
-      ]),
-    ).includes(path);
+    const listed =
+      (await isCommittablePath(this.rootDir, path)) &&
+      (await withoutUnservablePaths(this.rootDir, [path])).length === 1;
     if (listed) {
       servablePaths.add(path);
     } else {
       this.refusedPaths.add(path);
     }
     return listed;
-  }
-
-  private async isTracked(path: string): Promise<boolean> {
-    return splitNull(
-      await runGit(this.rootDir, [
-        "ls-files",
-        "-z",
-        "--",
-        ...exactPathspec(path),
-      ]),
-    ).includes(path);
   }
 
   private absolutePath(path: string): string {

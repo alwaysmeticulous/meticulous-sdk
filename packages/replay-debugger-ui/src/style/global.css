@@ -1,3 +1,65 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss" source(none);
+@source "../**/*.{ts,tsx}";
+
+/* `blur` occurs in the sources as an event type name, not as a class. */
+@source not inline("blur");
+
+/* In-app palette subset for the standalone debugger. */
+@theme {
+  --color-zinc-50: #f7f7fa;
+  --color-zinc-100: #f0f0f5;
+  --color-zinc-300: #d2d2d9;
+  --color-zinc-350: #c0c0c7;
+  --color-zinc-400: #a4a4ac;
+  --color-zinc-450: #898991;
+  --color-zinc-500: #727279;
+  --color-zinc-700: #39393e;
+  --color-zinc-800: #222225;
+  --color-zinc-900: #171719;
+  --color-zinc-950: #0c0c0d;
+
+  --color-indigo-50: #f0f1f9;
+  --color-indigo-200: #cdcfea;
+  --color-indigo-300: #aeafde;
+  --color-indigo-400: #8a85cc;
+  --color-indigo-500: #6e64bd;
+  --color-indigo-600: #5b4caf;
+  --color-indigo-700: #4d4098;
+  --color-indigo-800: #3f3579;
+
+  --color-green-200: #bff5d5;
+  --color-amber-200: #f9e395;
+
+  --color-base-100: var(--color-zinc-950);
+  --color-base-200: var(--color-zinc-900);
+  --color-base-300: var(--color-zinc-800);
+  --color-base-content: var(--color-zinc-100);
+  --color-base-hover: rgb(255 255 255 / 8%);
+  --color-primary-selected: rgb(from var(--color-indigo-500) r g b / 16%);
+  --color-zinc-a12: rgb(from var(--color-zinc-500) r g b / 12%);
+  --color-zinc-a24: rgb(from var(--color-zinc-500) r g b / 24%);
+  --color-zinc-a32: rgb(from var(--color-zinc-500) r g b / 32%);
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    background: var(--color-base-100);
+    color: var(--color-base-content);
+    scrollbar-color: var(--color-zinc-700) transparent;
+  }
+
+  ::selection {
+    background: var(--color-indigo-700);
+    color: var(--color-indigo-50);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-indigo-300);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}

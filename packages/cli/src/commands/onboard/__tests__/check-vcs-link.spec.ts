@@ -22,8 +22,8 @@ vi.mock("@alwaysmeticulous/client", async (importOriginal) => ({
   isInteractiveContext: () => isInteractive(),
 }));
 
-vi.mock("inquirer", () => ({
-  default: { prompt: (...args: unknown[]) => promptForConfirmation(...args) },
+vi.mock("@inquirer/confirm", () => ({
+  default: (...args: unknown[]) => promptForConfirmation(...args),
 }));
 
 const baseContext = (
@@ -103,7 +103,7 @@ describe("confirmVcsLinkIfNeeded", () => {
 
   it("offers to skip the link for now and continues when accepted", async () => {
     isInteractive.mockReturnValue(true);
-    promptForConfirmation.mockResolvedValue({ skipForNow: true });
+    promptForConfirmation.mockResolvedValue(true);
 
     await expect(
       confirmVcsLinkIfNeeded({
@@ -111,17 +111,17 @@ describe("confirmVcsLinkIfNeeded", () => {
         context: baseContext({ isGitHubIntegrationActive: false }),
       }),
     ).resolves.toBeUndefined();
-    expect(promptForConfirmation).toHaveBeenCalledWith([
+    expect(promptForConfirmation).toHaveBeenCalledWith(
       expect.objectContaining({
         message: "Skip this for now and continue the install?",
         default: true,
       }),
-    ]);
+    );
   });
 
   it("stops with the link when the user declines to skip", async () => {
     isInteractive.mockReturnValue(true);
-    promptForConfirmation.mockResolvedValue({ skipForNow: false });
+    promptForConfirmation.mockResolvedValue(false);
 
     await expect(
       confirmVcsLinkIfNeeded({

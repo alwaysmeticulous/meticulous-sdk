@@ -162,6 +162,29 @@ describe("decideForwardTarget", () => {
         });
       },
     );
+
+    it.each([2375, 2376, 9222, 9229])(
+      "never forwards port %i, nor suggests allowing it, even when announced",
+      async (port) => {
+        const announced = createForwardAllowlist({
+          appPort: port,
+          allowPorts: [],
+          allowHosts: ["app.local"],
+        });
+        for (const host of ["localhost", "app.local"]) {
+          expect(
+            await decideForwardTarget(
+              announced,
+              { host, port },
+              resolvesTo({ address: "127.0.0.1", family: 4 }),
+            ),
+          ).toEqual({
+            allowed: false,
+            reason: expect.not.stringContaining("--allowPort"),
+          });
+        }
+      },
+    );
   });
 
   describe("other addresses", () => {

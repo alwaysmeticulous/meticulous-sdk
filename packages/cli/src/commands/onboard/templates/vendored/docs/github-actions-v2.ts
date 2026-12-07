@@ -1,4 +1,4 @@
-import { METICULOUS_SUPPORT_EMAIL } from "src/lib/next/next.constants";
+import { METICULOUS_SUPPORT_EMAIL } from "src/lib/app.constants";
 import {
   BRANCHES_REQUIRED_TO_RUN_ON_URL,
   CI_OIDC_AUTHENTICATION_URL,

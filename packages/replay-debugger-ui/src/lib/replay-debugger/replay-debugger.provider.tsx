@@ -1,6 +1,6 @@
-import { FunctionComponent, ReactNode, useEffect, useState } from "react";
+import type { ReactNode, FunctionComponent } from "react";
+import { useEffect, useState } from "react";
 import {
-  DispatchEvent,
   ReplayDebuggerContext,
   ReplayDebuggerState,
 } from "./replay-debugger.context";
@@ -13,26 +13,16 @@ export const ReplayDebuggerProvider: FunctionComponent<{
     index: null,
     loading: true,
   });
-  const [dispatchEvent, setDispatchEvent] = useState<DispatchEvent | null>(
-    null,
-  );
+  const dispatchEvent = window.__meticulous__replayDebuggerDispatchEvent;
 
   useEffect(() => {
-    (window as any).__meticulous__replayDebuggerSetState = setState;
-    const dispatchEvent = (window as any)
-      .__meticulous__replayDebuggerDispatchEvent;
+    window.__meticulous__replayDebuggerSetState = setState;
     if (!dispatchEvent) {
       console.error("No dispatchEvent() function defined!");
       return;
     }
-    setDispatchEvent(() => dispatchEvent);
+    void dispatchEvent("ready", null);
   }, []);
-
-  useEffect(() => {
-    if (dispatchEvent) {
-      void dispatchEvent("ready", null);
-    }
-  }, [dispatchEvent]);
 
   if (!dispatchEvent) {
     return null;

@@ -1,5 +1,39 @@
 # @alwaysmeticulous/cli
 
+## 3.17.0
+
+### Minor Changes
+
+- [#20115](https://github.com/alwaysmeticulous/meticulous/pull/20115) [`3132a40`](https://github.com/alwaysmeticulous/meticulous/commit/3132a4001527a5e1532ec55796bac74b2e91261d) Thanks [@dennysem](https://github.com/dennysem)! - `ci agent-test` can launch the full-stack Agent swarm with `--fullStackConfig` (inline YAML or JSON) or `--fullStackConfigFile`: the container's components, the services such as a database to start beside them, and how their outbound calls are handled. It needs `--localImageTag` or the `--deploymentId` of an uploaded container, and can't be combined with `--backendUrl`, `--enableLocalMocks` or `--previewUrlAgentSwarm`. Its runs are a third Agent swarm kind, `full-stack`, reported apart from the regular and preview URL runs: `agent agent-swarm-run` and `agent agent-swarm-run-case` take `--swarmKind full-stack`, and the client's `AgentSwarmRunKind` gains `"full-stack"`. The launch API's `container` and `deployment` app targets gain an optional `fullStack`, and a server that runs it answers with `swarmKind: "full-stack"`; the CLI warns when a server that predates full-stack runs launched a regular run instead. Older clients send no config, so their launches are unchanged; an older CLI reads a full-stack run as it reads a regular one, apart from the `swarmKind` it prints.
+
+- [#20736](https://github.com/alwaysmeticulous/meticulous/pull/20736) [`439430c`](https://github.com/alwaysmeticulous/meticulous/commit/439430cba36cdd176726ce12af73c04065148312) Thanks [@OCzarnecki](https://github.com/OCzarnecki)! - `ci agent-test` takes `--neverFallBackToLocalMocks`: every Agent swarm case stays on the live backend, so a case that gets blocked on it (for example by a backend setup issue) stays blocked instead of retrying against mocked API responses. Without it, the project's Agent swarm setting decides, as before. The launch API and `generateSessions` gain an optional `mockFallback` that overrides that setting for the launch; older clients don't send it, so their launches are unchanged.
+
+### Patch Changes
+
+- [#20463](https://github.com/alwaysmeticulous/meticulous/pull/20463) [`9b6568d`](https://github.com/alwaysmeticulous/meticulous/commit/9b6568d3feea5e74bba372410665eb7c3356a65c) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Chrome launched by `meticulous record`, the login capture and the step-through debugger now exits when the CLI process dies, even when it is killed with SIGKILL, instead of running on in the background. Adds `launchBrowserTiedToThisProcess` to `@alwaysmeticulous/common`.
+
+- [#20705](https://github.com/alwaysmeticulous/meticulous/pull/20705) [`539cedc`](https://github.com/alwaysmeticulous/meticulous/commit/539cedc5d5caf9e4934e416da8088ebb100226c0) Thanks [@narobertson42](https://github.com/narobertson42)! - Bundle a single copy of yargs: the unused `@puppeteer/browsers` CLI module no longer pulls a second yargs 18 tree (yargs-parser, cliui, string-width, wrap-ansi and friends) into the CLI bundle.
+
+- [#20697](https://github.com/alwaysmeticulous/meticulous/pull/20697) [`8eb5819`](https://github.com/alwaysmeticulous/meticulous/commit/8eb5819ea74b490f34f85ce59c549cf36f3c0d53) Thanks [@narobertson42](https://github.com/narobertson42)! - The CLI bundle no longer includes the PAC proxy resolver (a JavaScript engine plus parser, about 1.6 MB, 8% of the bundle). `HTTPS_PROXY` / `HTTP_PROXY` with an `http://`, `https://` or `socks://` proxy, and `NO_PROXY`, work as before. A `pac+…` proxy URL, which was never documented, now fails with an error saying it is not supported.
+
+- [#20707](https://github.com/alwaysmeticulous/meticulous/pull/20707) [`c8bff8d`](https://github.com/alwaysmeticulous/meticulous/commit/c8bff8de98e3c9a189c8829cef54111742099039) Thanks [@narobertson42](https://github.com/narobertson42)! - Ships a smaller CLI that starts faster: the bundled `dist/index.js` is now whitespace- and syntax-minified (20.1 MB to 13.8 MB; function names in stack traces are kept), and the package only publishes the type declarations its `types` entry reaches (4 files instead of 257).
+
+- [#20708](https://github.com/alwaysmeticulous/meticulous/pull/20708) [`779a5c3`](https://github.com/alwaysmeticulous/meticulous/commit/779a5c3814bc1b64244b0d74df598f1222fa0044) Thanks [@narobertson42](https://github.com/narobertson42)! - The CLI's interactive prompts now use the modular `@inquirer/*` prompts instead of `inquirer` 8, which drops rxjs, lodash and chardet from the CLI bundle (about 0.85 MB smaller). Pressing Ctrl-C at any prompt now exits with code 130 and prints nothing more. Before, some prompts exited with code 0, and the project and app pickers printed "User force closed the prompt" and exited with code 1.
+
+  Without an interactive terminal, `meticulous debug clean` now exits 1 and says to pass `--all`, instead of printing the prompt and stopping without deleting anything.
+
+- [#20585](https://github.com/alwaysmeticulous/meticulous/pull/20585) [`7ceaed1`](https://github.com/alwaysmeticulous/meticulous/commit/7ceaed182ae5961d1a39944e090236c436faad5f) Thanks [@narobertson42](https://github.com/narobertson42)! - The `replay --debugger` step-through UI is now built with Vite (React and Tailwind 4) into three static files (218 KB), replacing the Next.js static export (432 KB). It is served by Node's built-in `http` module on `127.0.0.1` instead of Express, which drops Express from the CLI bundle. The UI behaves the same; its violet accents follow Tailwind 4's palette.
+
+- [#20720](https://github.com/alwaysmeticulous/meticulous/pull/20720) [`367f619`](https://github.com/alwaysmeticulous/meticulous/commit/367f619f51d89fef67a554bf90c98d5d48f5a44b) Thanks [@Genora51](https://github.com/Genora51)! - Refresh `replay --debugger` with Meticulous’s dark theme, a compact event timeline, and a dedicated view for the next event’s JSON. Each row makes clear whether its action plays that event or pauses before it. The full debugger state remains available on demand.
+
+- [#20592](https://github.com/alwaysmeticulous/meticulous/pull/20592) [`62ebdfb`](https://github.com/alwaysmeticulous/meticulous/commit/62ebdfbd4c0b09b5c8e73c751931de4715da418c) Thanks [@narobertson42](https://github.com/narobertson42)! - The published packages no longer include compiled tests, and the CLI no longer ships its source maps, which shrinks the CLI download by about a third.
+
+- [#19958](https://github.com/alwaysmeticulous/meticulous/pull/19958) [`635cc96`](https://github.com/alwaysmeticulous/meticulous/commit/635cc9636878fe042bd20d1f2348b4ac7663aa39) Thanks [@joshivanhoe](https://github.com/joshivanhoe)! - `meticulous agent swarm-local` shares less from your machine:
+
+  - It never serves files that a filter driver such as git-crypt or transcrypt decrypts in your checkout, nor more kinds of credential files (cloud CLI credentials, kubeconfigs, Apple `.p8` keys, `secrets.yml` and others).
+  - It never forwards the Node.js inspector, Chrome remote debugging or Docker Engine API ports, and never suggests `--allowPort` for them.
+  - Before the run starts, it lists the untracked files the agents can read and reminds you that the agent can reach everything served on the forwarded ports.
+
 ## 3.16.0
 
 ### Patch Changes
@@ -367,7 +401,7 @@
   `opencode export` files, and ATIF trajectories from any harness. Pass files or
   directories to search; formats are detected from file contents. Sign in or
   pass `--apiToken`, and choose the organization with `--project`. `--dryRun
---outputDir <dir>` converts the traces without uploading them.
+  --outputDir <dir>` converts the traces without uploading them.
 
 ## 3.1.0
 

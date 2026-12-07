@@ -141,6 +141,21 @@ describe("parseSwarmLocalOptions", () => {
     ["--allowPort 0", { allowPort: [0] }, /is not a port/],
     ["--allowPort 65536", { allowPort: [65536] }, /is not a port/],
     [
+      "the Node.js inspector's port",
+      { allowPort: ["9229"] },
+      /--allowPort 9229\b/,
+    ],
+    [
+      "the Docker Engine API's port",
+      { allowPort: [2375] },
+      /--allowPort 2375\b/,
+    ],
+    [
+      "an --appUrl on Chrome's remote debugging port",
+      { appUrl: "http://localhost:9222" },
+      /--appUrl's port 9222\b/,
+    ],
+    [
       "too many ports",
       { allowPort: Array.from({ length: 32 }, (_, i) => 4000 + i) },
       /at most 31 --allowPort/,

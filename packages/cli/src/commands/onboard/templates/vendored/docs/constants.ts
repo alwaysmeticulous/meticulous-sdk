@@ -1,5 +1,5 @@
 import { GITHUB_APP_INSTALL_URL, GITHUB_APP_URL } from "@alwaysmeticulous/api";
-import { METICULOUS_SUPPORT_EMAIL } from "src/lib/next/next.constants";
+import { METICULOUS_SUPPORT_EMAIL } from "src/lib/app.constants";
 
 export const METICULOUS_VERCEL_INTEGRATION_INSTALL_URL =
   "https://vercel.com/integrations/meticulous";

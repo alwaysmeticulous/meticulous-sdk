@@ -1,6 +1,6 @@
 {
   "name": "@alwaysmeticulous/common",
-  "version": "3.16.0",
+  "version": "3.17.0",
   "description": "Meticulous common utilities",
   "license": "ISC",
   "main": "dist/index.js",
@@ -59,7 +59,9 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/**/__tests__",
+    "!dist/**/*.spec.*"
   ],
   "scripts": {
     "clean": "rimraf dist tsconfig.tsbuildinfo",
