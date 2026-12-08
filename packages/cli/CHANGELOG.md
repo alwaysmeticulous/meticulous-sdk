@@ -1,5 +1,23 @@
 # @alwaysmeticulous/cli
 
+## 3.18.0
+
+### Minor Changes
+
+- [#20861](https://github.com/alwaysmeticulous/meticulous/pull/20861) [`bb95098`](https://github.com/alwaysmeticulous/meticulous/commit/bb950989395be4c7db88e9235b51be3e63af546d) Thanks [@alexivanov](https://github.com/alexivanov)! - `ci upload-container` can now find companion assets inside the uploaded image when none are given. Today it recognises a built Next.js app (`.next/BUILD_ID`) and serves its `.next/static` for `^<basePath>/_next/static/`. It only does so for projects where Meticulous has turned this on (`autoDetectCompanionAssets` in the `registry/auth` response, which older backends don't send). Pass `--no-autoDetectCompanionAssets` (or `autoDetectCompanionAssets: false` to `uploadContainer`) to opt out. Explicit `--companionAssets*` flags still take precedence. If detection or the extra upload fails, the container is uploaded without companion assets, as before.
+
+- [#20351](https://github.com/alwaysmeticulous/meticulous/pull/20351) [`6ce4c5b`](https://github.com/alwaysmeticulous/meticulous/commit/6ce4c5b83ab3534ec2341578b8ec072c58db94b5) Thanks [@alexivanov](https://github.com/alexivanov)! - `meticulous onboard` now installs Meticulous in Next.js App Router apps instead of stopping at an unsupported-SSR warning. When it finds an App Router app (a root layout and no `pages/` directory) it also installs the Meticulous backend recorder on the Next.js server (`instrumentation.ts`, `serverExternalPackages`, session-id header, `upload-container` CI), so replays can answer the server's own data fetches. The recorder is only imported where it records, so production servers never load it. Pass `--no-backend` to skip the backend recorder, or `--backend` to add it to a Next.js Pages Router app. Nuxt, Remix and SvelteKit with SSR still need a guided install.
+
+### Patch Changes
+
+- [#20735](https://github.com/alwaysmeticulous/meticulous/pull/20735) [`dd77e48`](https://github.com/alwaysmeticulous/meticulous/commit/dd77e48dc8fa100ae59d8924b29a525ae56d396c) Thanks [@narobertson42](https://github.com/narobertson42)! - The CLI bundle now includes workspace packages from their TypeScript sources, so unused code in their dependencies is tree-shaken. `dist/index.js` shrinks by about 2.3 MB (minified) and every command starts about 65 ms faster. `initSentry` no longer tries to register Sentry's ESM loader hook, which CommonJS programs never need.
+
+- [#20715](https://github.com/alwaysmeticulous/meticulous/pull/20715) [`7f9d07a`](https://github.com/alwaysmeticulous/meticulous/commit/7f9d07ae0392980ea420a51ad422d2a0d5fd831c) Thanks [@narobertson42](https://github.com/narobertson42)! - The CLI now caches compiled code on disk outside CI (Node 22.1 and later), so repeat runs start faster. Set `NODE_DISABLE_COMPILE_CACHE=1` to turn it off, or `NODE_COMPILE_CACHE=<dir>` to choose the folder or to turn it on in CI.
+
+- [#20818](https://github.com/alwaysmeticulous/meticulous/pull/20818) [`7713038`](https://github.com/alwaysmeticulous/meticulous/commit/77130386ec18e903c1e68d310984eeb40974fe03) Thanks [@Que3216](https://github.com/Que3216)! - `meticulous onboard`'s replay-tuning guidance now points to the admin-only `features.enableNextPrerenderRevalidate` project setting, instead of a Meticulous-side feature flag, for re-rendering Next.js prerendered pages during replay.
+
+- [#20776](https://github.com/alwaysmeticulous/meticulous/pull/20776) [`ce1be32`](https://github.com/alwaysmeticulous/meticulous/commit/ce1be327966ef10696ffbbfcc27e3f90b42338c4) Thanks [@alexivanov](https://github.com/alexivanov)! - `meticulous onboard` now has SSR apps build their server code with source maps (for example `experimental.serverSourceMaps` for Next.js, with the `.map` files copied into a standalone build), so Meticulous can attribute the server-side code each replay runs to the repository's source files.
+
 ## 3.17.0
 
 ### Minor Changes

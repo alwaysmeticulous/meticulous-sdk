@@ -36,6 +36,20 @@ export interface HarResponse {
     text?: string;
     encoding?: string;
   };
+
+  /**
+   * Whether `content.text` holds the whole response body, as the recorder read it.
+   *
+   * - `true`: the recorder read the body to its end.
+   * - `false`: the body was cut off, and `content.text` holds only what arrived before that: the
+   *   page aborted the request or the network failed mid-body, or the response was still
+   *   streaming when the recorder wrote the entry (its later chunks are in the session's
+   *   `streamingFetchData` / `streamingXhrData`, if collected).
+   * - absent: unknown. The entry was recorded by a recorder that predates this field.
+   *
+   * Recorders that write this field write it on every fetch/XHR response they record.
+   */
+  _bodyComplete?: boolean;
 }
 
 export interface NameValueEntry {

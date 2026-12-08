@@ -84,10 +84,7 @@ export const assertSupportedSsr = async (options: {
   }
 
   const proceed = await confirm({
-    message:
-      detection.framework === "nextjs-app"
-        ? `We think ${appLabel} uses Next.js App Router. Continue anyway?`
-        : `We think ${appLabel} is an unsupported SSR setup. Continue anyway?`,
+    message: `We think ${appLabel} is an unsupported SSR setup. Continue anyway?`,
     default: false,
   });
 

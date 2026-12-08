@@ -27,6 +27,7 @@ interface Options {
   companionAssetsZip?: string | undefined;
   companionAssetsPathInImage?: string | undefined;
   companionAssetsRegex?: string | undefined;
+  autoDetectCompanionAssets: boolean;
   dryRun?: boolean | undefined;
   json: boolean;
 }
@@ -115,6 +116,12 @@ export const ciUploadContainerCommand: CommandModule<unknown, Options> = {
       string: true,
       description:
         "The regex used to determine whether a request path should be served from the companion assets.",
+    },
+    autoDetectCompanionAssets: {
+      boolean: true,
+      default: true,
+      description:
+        "When no companion assets are given, look inside the image for static files to serve as companion assets (currently a Next.js app's .next/static). Only takes effect if enabled for the project; pass --no-autoDetectCompanionAssets to opt out.",
     },
   },
   handler: wrapHandler(handler, { structuredErrors: true }),

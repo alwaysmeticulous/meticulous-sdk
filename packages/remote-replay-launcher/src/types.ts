@@ -63,5 +63,7 @@ export interface UploadContainerAndTriggerTestRunOptions extends ProjectIdentifi
   containerEnv?: ContainerEnvVariable[];
   containerHealthCheckEndpoint?: string;
   companionAssets?: CompanionAssetsOptions;
+  /** See `UploadContainerOptions.autoDetectCompanionAssets`. */
+  autoDetectCompanionAssets?: boolean;
   debugContext?: TestRunTriggerDebugContext;
 }

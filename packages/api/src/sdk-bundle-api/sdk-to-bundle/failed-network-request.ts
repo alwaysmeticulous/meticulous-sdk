@@ -27,4 +27,10 @@ export interface FailedNetworkRequest {
   request: HarRequest;
   /** The API the page made the request through. */
   transport: "fetch" | "xhr" | "script";
+  /**
+   * How long the request took to fail, in ms, measured like a HAR entry's
+   * `time`. Replay fails the request after that long. Not set for `script`,
+   * and only present on `fetch` / `xhr` recordings since ~Dec 2026.
+   */
+  time?: number;
 }

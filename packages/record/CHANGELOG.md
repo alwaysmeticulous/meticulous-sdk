@@ -1,5 +1,13 @@
 # @alwaysmeticulous/record
 
+## 3.18.0
+
+### Patch Changes
+
+- Updated dependencies [[`57344a0`](https://github.com/alwaysmeticulous/meticulous/commit/57344a08ea70d86dc90c0f9a5df432382a5bcfe6), [`e2d7232`](https://github.com/alwaysmeticulous/meticulous/commit/e2d7232b9562f363d7337d349daf54c7f2db27cd), [`b4ba136`](https://github.com/alwaysmeticulous/meticulous/commit/b4ba1363b07231188be36c8197705dd948e275c2), [`b4ba136`](https://github.com/alwaysmeticulous/meticulous/commit/b4ba1363b07231188be36c8197705dd948e275c2)]:
+  - @alwaysmeticulous/api@3.18.0
+  - @alwaysmeticulous/common@3.18.0
+
 ## 3.17.0
 
 ### Patch Changes

@@ -26,7 +26,8 @@
     "onboarding-guide.ts",
     "ci/not-yet-run-checks.ts",
     "reference/cli-commands.ts",
-    "additional-guides/backend-recorder.ts"
+    "additional-guides/backend-recorder.ts",
+    "additional-guides/recorder-script-backend-testing.ts"
   ],
   "docDirs": ["recorder-snippets"],
   "importFiles": [

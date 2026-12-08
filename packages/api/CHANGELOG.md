@@ -1,5 +1,13 @@
 # @alwaysmeticulous/api
 
+## 3.18.0
+
+### Minor Changes
+
+- [#20691](https://github.com/alwaysmeticulous/meticulous/pull/20691) [`57344a0`](https://github.com/alwaysmeticulous/meticulous/commit/57344a08ea70d86dc90c0f9a5df432382a5bcfe6) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Add the optional `FailedNetworkRequest.time`: how long a recorded fetch or XHR took to fail, in ms. Replay fails the request after that long. Sessions without it fail as before; older readers ignore it.
+
+- [#20778](https://github.com/alwaysmeticulous/meticulous/pull/20778) [`e2d7232`](https://github.com/alwaysmeticulous/meticulous/commit/e2d7232b9562f363d7337d349daf54c7f2db27cd) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - `HarResponse` has a new optional `_bodyComplete` field: `true` when the recorder read the response body to its end, `false` when `content.text` holds only part of it (the request was aborted or failed mid-body, or the response was still streaming), and absent for responses recorded before the field existed. `RecordedRequestDocument.response` from `getRecordedRequest` carries the same field.
+
 ## 3.17.0
 
 ### Minor Changes

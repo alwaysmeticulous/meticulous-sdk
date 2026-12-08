@@ -1,5 +1,14 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import nodeModule from "node:module";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BUNDLED_ASSETS } from "./bundle-assets.mjs";
@@ -29,17 +38,51 @@ for (const asset of [
   }
 }
 
-const result = spawnSync(
-  process.execPath,
-  [join(packageRoot, "bin", "meticulous"), "--help"],
-  {
-    encoding: "utf8",
-    env: { ...process.env, METICULOUS_DISABLE_SENTRY: "true" },
-  },
-);
-
-if (result.status !== 0 || !result.stdout.startsWith("meticulous <command>")) {
-  throw new Error(
-    `Bundled CLI smoke test failed:\n${result.stderr || result.stdout}`,
+const smokeTmpDir = mkdtempSync(join(tmpdir(), "meticulous-cli-verify-"));
+const smokeEnv = {
+  ...process.env,
+  METICULOUS_DISABLE_SENTRY: "true",
+  // ci-info treats CI=false as not CI, so main.js enables the cache.
+  CI: "false",
+  TMPDIR: smokeTmpDir,
+  TEMP: smokeTmpDir,
+  TMP: smokeTmpDir,
+};
+delete smokeEnv.NODE_COMPILE_CACHE;
+delete smokeEnv.NODE_DISABLE_COMPILE_CACHE;
+try {
+  const result = spawnSync(
+    process.execPath,
+    [join(packageRoot, "bin", "meticulous"), "--help"],
+    { encoding: "utf8", env: smokeEnv },
   );
+
+  if (
+    result.status !== 0 ||
+    !result.stdout.startsWith("meticulous <command>")
+  ) {
+    throw new Error(
+      `Bundled CLI smoke test failed:\n${result.stderr || result.stdout}`,
+    );
+  }
+
+  // dist/main.js must enable the compile cache before it loads the index
+  // bundle; if the bundle loads first, nothing worth caching is left and the
+  // cache stays empty.
+  const compileCacheDir = join(smokeTmpDir, "node-compile-cache");
+  if (
+    typeof nodeModule.enableCompileCache === "function" &&
+    !(
+      existsSync(compileCacheDir) &&
+      readdirSync(compileCacheDir, { recursive: true }).some((entry) =>
+        statSync(join(compileCacheDir, String(entry))).isFile(),
+      )
+    )
+  ) {
+    throw new Error(
+      "dist/main.js did not write a compile cache for the CLI bundle outside CI",
+    );
+  }
+} finally {
+  rmSync(smokeTmpDir, { force: true, recursive: true });
 }

@@ -1,6 +1,7 @@
 import { METICULOUS_BACKEND_SETUP_CALENDLY_LINK } from "src/lib/app.constants";
 import {
   ADDITIONAL_GUIDES,
+  ENABLE_SOURCE_COVERAGE_URL,
   NEXTJS_APP_ROUTER_ADDITIONAL_SETUP_URL,
 } from "src/lib/utils/internal-urls/docs-urls.utils";
 
@@ -48,17 +49,25 @@ Pick the option below that matches your setup.
 ## Next.js
 
 Next.js loads the file named \`instrumentation.ts\` (or \`instrumentation.js\`) at the root of your project before the rest of your app
-boots. Initialize the recorder from its \`register\` hook, guarding on the Node.js runtime so it never runs in the Edge runtime or the browser:
+boots. Initialize the recorder from its \`register\` hook, guarding on the Node.js runtime so it never runs in the Edge runtime or the browser,
+and importing it only where you record (see [Recording only in some environments](#recording-only-in-some-environments)):
 
 {% code_with_project_selector %}
 \`\`\`ts
 // instrumentation.ts
 export async function register() {
-  if (process.env.NEXT_RUNTIME === "nodejs") {
+  const enabled =
+    // In a container Meticulous runs (replay, or an Agent swarm run): always on.
+    Boolean(process.env.METICULOUS_BACKEND_RECORDER_MODE) ||
+    // Recording: the same environments the frontend recorder loads in.
+    process.env.NODE_ENV === "development";
+
+  if (process.env.NEXT_RUNTIME === "nodejs" && enabled) {
     const { initBackendRecorder } = await import(
       "${BACKEND_RECORDER_PACKAGE}"
     );
     await initBackendRecorder({
+      enabled,
       meticulousProjectName: "{% project_name /%}",
       recordingToken: "{% project_recording_token /%}",
     });
@@ -217,15 +226,27 @@ ${BOOK_A_CALL_TIP}
 | \`flushIntervalMs\` | \`number\` | How often to flush spans, in milliseconds. |
 | \`spanRedactionHooks\` | \`((value: string, jsonPath: readonly string[]) => string)[]\` | Ordered record-time hooks that transform redactable span strings before they are uploaded. Node.js only. |
 
-A common pattern is to record only in the environments you care about:
+### Recording only in some environments
+
+A common pattern is to record only in the environments you care about. \`initBackendRecorder\` downloads the recorder before it
+checks \`enabled\`, so where you don't record (production), don't import or call it at all rather than passing \`enabled: false\`.
+Keep it on whenever \`METICULOUS_BACKEND_RECORDER_MODE\` is set: Meticulous sets it in the containers it runs, and the recorder
+answers your server's calls there.
 
 {% code_with_project_selector %}
 \`\`\`ts
-await initBackendRecorder({
-  enabled: process.env.NODE_ENV !== "production",
-  meticulousProjectName: "{% project_name /%}",
-  recordingToken: "{% project_recording_token /%}",
-});
+const enabled =
+  Boolean(process.env.METICULOUS_BACKEND_RECORDER_MODE) ||
+  process.env.NODE_ENV !== "production";
+
+if (enabled) {
+  const { initBackendRecorder } = await import("${BACKEND_RECORDER_PACKAGE}");
+  await initBackendRecorder({
+    enabled,
+    meticulousProjectName: "{% project_name /%}",
+    recordingToken: "{% project_recording_token /%}",
+  });
+}
 \`\`\`
 {% /code_with_project_selector %}
 
@@ -292,7 +313,37 @@ process.on("SIGTERM", async () => {
 });
 \`\`\`
 
-## 5. Recording anything else
+## 5. Build your server with source maps
+
+When Meticulous replays a session against your container, the backend recorder also measures which of your server code ran. It maps
+that back to your source files through your server bundle's source maps, so the coverage Meticulous shows and uses to pick sessions for
+a pull request includes the server-side code each session runs. Without them that coverage names only your build output and is dropped.
+
+If your server code is compiled or bundled (TypeScript, Next.js, Vite SSR, esbuild, webpack), turn on server source maps in the build you
+upload to Meticulous, in addition to the browser source maps described in
+[Enable source coverage](${ENABLE_SOURCE_COVERAGE_URL}):
+
+- **Next.js**: set \`experimental.serverSourceMaps: true\` in \`next.config.js\`. With \`output: "standalone"\`, Next.js leaves the
+  \`.map\` files out of \`.next/standalone\`, so copy them in before you build the image:
+
+  \`\`\`bash
+  rsync -a --include='*/' --include='*.map' --exclude='*' .next/server/ .next/standalone/.next/server/
+  \`\`\`
+
+  In a monorepo the standalone tree nests your app under its path in the repository, for example \`.next/standalone/apps/web/.next/server/\`.
+- **Vite SSR** (React Router, Remix, TanStack Start, SvelteKit, Nuxt): \`build.sourcemap: true\` (or \`vite build --sourcemap\`) also
+  applies to the server build. Check that no SSR-specific setting turns it back off.
+- **\`tsc\`**: \`"sourceMap": true\` in \`tsconfig.json\`. **esbuild / tsup**: \`sourcemap: true\`. **webpack**: \`devtool: "source-map"\`.
+
+The recorder finds each map through the \`//# sourceMappingURL=\` comment at the end of the script and reads it from disk, so:
+
+- don't use hidden source maps (\`sourcemap: "hidden"\`, \`devtool: "hidden-source-map"\`), which leave that comment out
+- copy the \`.map\` files into your image next to the server scripts, and don't delete them after uploading them elsewhere (for example
+  with Sentry's \`filesToDeleteAfterUpload\`)
+
+Plain JavaScript that runs exactly as it is in your repository needs no source maps.
+
+## 6. Recording anything else
 
 The recorder instruments the common clients automatically — \`fetch\`, \`http\`, Postgres, Prisma, Redis. For anything else, wrap the call
 yourself:

@@ -279,6 +279,7 @@ const runContainerUpload = async ({
     companionAssetsZip,
     companionAssetsPathInImage,
     companionAssetsRegex,
+    autoDetectCompanionAssets,
     waitForBase,
     waitForTestRunToComplete,
   } = options;
@@ -333,6 +334,9 @@ const runContainerUpload = async ({
               regex: companionAssetsRegex,
             },
           }
+        : {}),
+      ...(autoDetectCompanionAssets != null
+        ? { autoDetectCompanionAssets }
         : {}),
       ...projectIdentifier,
     });

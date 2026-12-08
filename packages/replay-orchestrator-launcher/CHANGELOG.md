@@ -1,5 +1,14 @@
 # @alwaysmeticulous/replay-orchestrator-launcher
 
+## 3.18.0
+
+### Patch Changes
+
+- Updated dependencies [[`b4ba136`](https://github.com/alwaysmeticulous/meticulous/commit/b4ba1363b07231188be36c8197705dd948e275c2), [`b4ba136`](https://github.com/alwaysmeticulous/meticulous/commit/b4ba1363b07231188be36c8197705dd948e275c2)]:
+  - @alwaysmeticulous/common@3.18.0
+  - @alwaysmeticulous/downloading-helpers@3.18.0
+  - @alwaysmeticulous/sdk-bundles-api@3.18.0
+
 ## 3.17.0
 
 ### Patch Changes

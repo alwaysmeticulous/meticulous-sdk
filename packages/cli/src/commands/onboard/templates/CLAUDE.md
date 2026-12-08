@@ -39,8 +39,20 @@ contains:
 - `frameworkDetection` — CLI heuristic (`framework`, `rendering`, `isUnsupportedSsr`,
   `unsupportedSsrConfidence`). When `isUnsupportedSsr` is true, the CLI warned the user and
   they chose to continue regardless of confidence. Validate the detection during review. If
-  you confirm SSR that is **not** Next.js Pages Router SSR, say so and confirm with the user
-  before applying anything; do not silently proceed, and do not silently abort either.
+  you confirm SSR outside Next.js (Pages Router or App Router), say so and confirm with the
+  user before applying anything; do not silently proceed, and do not silently abort either.
+  Next.js App Router (`framework: "nextjs-app"`) is supported: its server rendering is
+  covered by the backend recorder (next bullet).
+- `backendRecordingEnabled` — when `true`, this install also adds the Meticulous backend
+  recorder (`@alwaysmeticulous/backend-recorder-launcher`) to the Node.js server that renders
+  the selected app, so the server's own data fetches (server components, route handlers,
+  server actions, `getServerSideProps`) are recorded and answered by Meticulous at replay.
+  The CLI turns it on for a Next.js App Router app (a root layout and no `pages/`); the user
+  can force it with `--backend` or turn it off with `--no-backend`. When `false`, never
+  dispatch `backend-recorder-installation`. See step 2 for what to do when the review finds
+  server rendering anyway.
+- `backendRecordingReason` — `"flag"` when the user passed `--backend`, `"app-router"` when
+  the CLI turned it on from its App Router detection, null when off.
 - `meticulousSettingsUrl` / `meticulousTokensUrl` / `meticulousSessionsUrl` — dashboard links.
   **Use `meticulousTokensUrl` for both the recording token and the project API token**
   (Project → Settings → Tokens).
@@ -82,13 +94,36 @@ before proceeding.
 
 1. **Reviewer first.** Dispatch the `reviewer` agent (Task) scoped to `selectedAppPath`.
    Wait for the structured codebase summary. Do not edit application files until review is
-   done. If review finds unsupported SSR (not Next.js Pages), raise it with the user and wait
+   done. If review finds unsupported SSR (outside Next.js), raise it with the user and wait
    for their call before continuing.
 
 2. **Monorepo app selection is already done by the CLI** when `isMonorepo` is true — use
    `selectedAppPath` / `selectedAppName`. Do **not** re-ask unless `selectedAppPath` is
    missing or clearly wrong; if you must ask, wait for the user's answer before dispatching
    specialists.
+
+   **If `backendRecordingEnabled` is true, decide which backend to wrap** from the reviewer's
+   `### Framework` and `### SSR Backend` sections (scoped to the selected app):
+   - **The CLI's App Router guess was wrong** — `backendRecordingReason` is `"app-router"`
+     but the reviewer reports the app is served by the Pages Router, or is a static export
+     (`output: "export"`): drop the backend recorder and say so in the plan. The user can
+     re-run with `--backend` to add it to a Pages Router app.
+   - **Exactly one JS/TS Node backend renders the app** (the usual case: the Next.js server
+     itself) — use it, no question needed. Note its path, entry point, bundling and the
+     outbound-client inventory.
+   - **Several backends** (e.g. the Next.js server plus a separate BFF) — list them and ask
+     the user which to wrap. Wait for the answer. Headless default: wrap only the server that
+     renders the selected app's HTML.
+   - **No JS SSR backend** (the review found a static export / pure SPA, or a non-JS server)
+     — tell the user, say the backend recorder only supports JS/TS Node processes, and offer
+     to skip the backend recorder step. Wait for the answer. Headless default: skip it.
+
+   **If `backendRecordingEnabled` is false** and the reviewer's `### SSR Backend` section finds
+   a JS/TS Node server rendering the selected app's pages with server-side data (App Router
+   routes in an app that also has `pages/`, `getServerSideProps`, server actions), install
+   the rest as usual, but don't stay quiet about it. In the plan, in the PR body and in your
+   final summary to the user, say that those pages will call the real server when Meticulous
+   tests them, and that re-running `meticulous onboard --backend` adds the backend recorder.
 
 3. **Dispatch applicable specialists in parallel.** After the reviewer (and any app selection),
    emit **every** applicable customer-facing specialist as Task calls **in a single assistant
@@ -104,12 +139,28 @@ before proceeding.
    - `persisted-graphql-queries` — when persisted GraphQL is used
    - `service-worker-compatibility` / `shared-worker-compatibility` — when workers matter
    - `session-context` / `replay-fetch-retry-compatibility` — when the review calls for them
+   - `backend-recorder-installation` — only when `backendRecordingEnabled` is true and a
+     backend was selected above. It writes two files; give it two paths inside this
+     workspace: `backend-recorder-step.md` (the install step you apply) and
+     `backend-recording-coverage.md` (its coverage report, which stays local). Pass the
+     reviewer's full summary (its `### SSR Backend` section especially) and the selected
+     backend: path, entry point, bundling, outbound clients.
 
-   Pass each specialist the reviewer summary and the selected app path.
+   Pass each specialist the reviewer summary and the selected app path. When the backend
+   recorder is part of this install, add one sentence naming the selected backend to these
+   prompts:
+   - `recorder-installation`: "Backend recording is enabled for `<backend path>`: include
+     the session-id header instruction from your template."
+   - `ci-setup`: "Backend recording is enabled for `<backend path>`: apply your HARD RULES
+     — backend recording section; the approach must be upload-container."
 
 4. **Agree the plan before editing anything.** Post a short plan and **wait for the user to
    approve or amend it**. Keep it skimmable — no essay, no code dumps:
    - the app being onboarded, and the recorder approach (script tag vs npm package, which file)
+   - when the backend recorder is part of the install: the backend it wraps, the files it
+     touches (`instrumentation.ts`, `next.config.*`, any client factories), which outbound
+     clients need a manual wrap, and that Meticulous must turn on backend testing **before**
+     any sessions are recorded (see the Server-rendered apps section)
    - the CI change (workflow/job path, monorepo path filters)
    - each conditional fix, one line each, with the file it touches and why the review called
      for it
@@ -124,6 +175,12 @@ before proceeding.
 5. **Apply the install yourself.** Using the specialist guidance, edit files under
    `projectRoot`:
    - Install the recorder (script tag or npm package, matching the framework)
+   - When the backend recorder is part of the install, apply `backend-recorder-step.md` as
+     written: its `enabled` gate, its import inside `if (enabled)` and its scoped
+     `try`/`catch` come from the specialist's HARD RULES, so do not rewrite them. Add
+     `@alwaysmeticulous/backend-recorder-launcher` with the repository's package manager and
+     `@latest`, as a runtime dependency (the server imports it at runtime), never only in the
+     Meticulous image: local development and previews must record the server side too.
    - When adding `@alwaysmeticulous/recorder-plugin` or
      `@alwaysmeticulous/sdk-bundles-api`, invoke the repository's package manager with
      an explicit `@latest` specifier so it updates both `package.json` and the lockfile.
@@ -150,7 +207,8 @@ before proceeding.
      proposing when the install carries risky or independently reviewable changes, e.g.
      PR 1 recorder + CI + skills/MCP (the part that must land first), PR 2 compatibility fixes
      (auth bypass, CSP, feature flags). When splitting:
-     - keep the recorder, CI and `agentIntegrationPaths` together in the first PR
+     - keep the recorder, backend recorder, CI and `agentIntegrationPaths` together in the
+       first PR: the CI container depends on the backend recorder to answer the server's calls
      - stack the branches — PR 2 branches off PR 1's branch and targets it, so its diff stays
        reviewable; note in the description that it should be retargeted once PR 1 merges
      - cross-link them in each description ("part 1 of 2", with the other PR's URL)
@@ -183,12 +241,49 @@ before proceeding.
    remaining secrets/tokens or manual follow-ups last under next steps. This is the end of the
    run — do not start another review/specialist/verification pass.
 
+## Server-rendered apps (backend recorder)
+
+Applies when the backend recorder is part of this install. How the recorder is wired in the app
+(`instrumentation.ts`, the `enabled` gate, importing only when it holds, the scoped
+`try`/`catch`, client wrappers) is the `backend-recorder-installation` specialist's job: apply
+its step. The rules below are the parts of a server-rendered install that live outside the
+recorder wiring.
+
+- The frontend snippet must send its session id to the server
+  (`data-inject-session-id-header="true"` on the script tag, see
+  `.claude/docs/additional-guides/recorder-script-backend-testing.ts`).
+- A route that fetches backend data at build time (static generation, prerendering) cannot be
+  answered by the recorder, which starts with the server. Make such routes render on demand
+  **in the Meticulous image only**: change them in `Dockerfile.meticulous` before the build
+  step, never in the source the production build uses. For Next.js App Router that is
+  `export const dynamic = "force-dynamic"` on the route, or `generateStaticParams` returning an
+  empty list with `dynamicParams = true`. List those routes in `{meticulousSideSetupPath}` too:
+  Meticulous can instead re-render prerendered pages at replay for container uploads, which
+  avoids the Dockerfile change.
+- The app's database and services stay out of the image: give the build and the server
+  format-valid made-up values (a reserved `.invalid` host for service URLs, and the app's own
+  base URL as `http://localhost:<port>`), as `ci-setup`'s HARD RULES say.
+- A build whose data-backed pages can only show a loading, empty or error state is not a
+  working setup. If you cannot make them render through the backend recorder, set up CI anyway
+  and say in the PR description which pages will not be tested and why.
+- **Meticulous must turn on backend testing before any session is recorded.** Backend data is
+  attached to a session only when the session is ingested, so sessions recorded before then
+  never get it. Always write a section in `{meticulousSideSetupPath}` asking Meticulous to
+  apply its standard SSR backend-testing settings for the project: backend testing on with the
+  in-process recorder (not the sidecar), network stubbing that stubs everything except the
+  app's own server-rendered requests (document loads and App Router `?_rsc=` fetches reach the
+  container), and Agent swarm's backend mocks answered from recorded sessions, including data
+  calls, on a secure container origin. In the PR description's **Next steps**, put this first:
+  send that file and wait for Meticulous to confirm before recording sessions.
+
 ## When Meticulous-side setup is needed
 
 Some things cannot be fixed in the customer repo and need work on the Meticulous side — for
 example WebSocket traffic, an unusual auth flow that needs a server-side bypass, backend/network
 behaviour that has to be mocked centrally, or a session-recording limitation the specialists
-flagged.
+flagged. When the backend recorder is part of the install, copy the "Unsupported but needed"
+and "Replay boot notes" sections of `backend-recording-coverage.md` into it whenever they are
+not empty: they name server-side clients Meticulous cannot record yet.
 
 When you hit one of those, write the file at the absolute path `{meticulousSideSetupPath}` from
 context — always that absolute path, never a relative one: your cwd is this workspace rather than

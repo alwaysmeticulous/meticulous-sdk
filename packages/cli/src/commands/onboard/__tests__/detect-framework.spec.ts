@@ -4,6 +4,7 @@ import { dirname, join } from "path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   detectFramework,
+  recommendsBackendRecording,
   unsupportedSsrMessage,
   unsupportedSsrWarningMessage,
 } from "../detect-framework";
@@ -39,7 +40,7 @@ describe("detectFramework", () => {
     expect(result.isUnsupportedSsr).toBe(false);
   });
 
-  it("warns about Next.js App Router even when a root layout exists", () => {
+  it("allows Next.js App Router and recommends the backend recorder", () => {
     const root = makeProject({
       "package.json": JSON.stringify({ dependencies: { next: "14.0.0" } }),
       "app/layout.tsx":
@@ -47,21 +48,39 @@ describe("detectFramework", () => {
     });
     const result = detectFramework(root);
     expect(result.framework).toBe("nextjs-app");
-    expect(result.isUnsupportedSsr).toBe(true);
-    expect(result.unsupportedSsrConfidence).toBe("ambiguous");
+    expect(result.rendering).toBe("ssr");
+    expect(result.isUnsupportedSsr).toBe(false);
+    expect(result.unsupportedSsrConfidence).toBeNull();
+    expect(result.appRouterConfirmed).toBe(true);
+    expect(recommendsBackendRecording(result)).toBe(true);
   });
 
-  it("is only ambiguous about an `app/` directory with no root layout", () => {
+  it("detects App Router under `src/app`", () => {
+    const root = makeProject({
+      "package.json": JSON.stringify({ dependencies: { next: "15.0.0" } }),
+      "src/app/layout.jsx":
+        "export default function Layout({ children }) { return children }",
+    });
+    const result = detectFramework(root);
+    expect(result.framework).toBe("nextjs-app");
+    expect(result.isUnsupportedSsr).toBe(false);
+    expect(recommendsBackendRecording(result)).toBe(true);
+  });
+
+  it("does not default the backend recorder on for an `app/` directory with no root layout", () => {
     const root = makeProject({
       "package.json": JSON.stringify({ dependencies: { next: "14.0.0" } }),
       "app/helpers.ts": "export const noop = () => undefined;",
     });
     const result = detectFramework(root);
-    expect(result.isUnsupportedSsr).toBe(true);
-    expect(result.unsupportedSsrConfidence).toBe("ambiguous");
+    expect(result.framework).toBe("nextjs-app");
+    expect(result.isUnsupportedSsr).toBe(false);
+    expect(result.appRouterConfirmed).toBe(false);
+    expect(recommendsBackendRecording(result)).toBe(false);
+    expect(result.details.join("\n")).toContain("No root layout found");
   });
 
-  it("is only ambiguous when both `pages/` and `app/` exist", () => {
+  it("lets mixed `pages/` and `app/` through without the backend recorder default", () => {
     const root = makeProject({
       "package.json": JSON.stringify({ dependencies: { next: "14.0.0" } }),
       "pages/index.tsx": "export default function Page() { return null }",
@@ -69,8 +88,25 @@ describe("detectFramework", () => {
         "export default function Layout({ children }) { return children }",
     });
     const result = detectFramework(root);
-    expect(result.isUnsupportedSsr).toBe(true);
-    expect(result.unsupportedSsrConfidence).toBe("ambiguous");
+    expect(result.framework).toBe("nextjs-app");
+    expect(result.isUnsupportedSsr).toBe(false);
+    expect(result.appRouterConfirmed).toBe(false);
+    expect(recommendsBackendRecording(result)).toBe(false);
+    expect(result.details.join("\n")).toContain(
+      "Both `pages/` and `app/` exist",
+    );
+  });
+
+  it("does not recommend the backend recorder for Pages Router or SPAs", () => {
+    const pagesRoot = makeProject({
+      "package.json": JSON.stringify({ dependencies: { next: "14.0.0" } }),
+      "pages/index.tsx": "export default function Page() { return null }",
+    });
+    const spaRoot = makeProject({
+      "package.json": JSON.stringify({ dependencies: { react: "18.0.0" } }),
+    });
+    expect(recommendsBackendRecording(detectFramework(pagesRoot))).toBe(false);
+    expect(recommendsBackendRecording(detectFramework(spaRoot))).toBe(false);
   });
 
   it("allows React SPA", () => {
@@ -134,16 +170,16 @@ describe("detectFramework", () => {
     const message = unsupportedSsrMessage(detectFramework(root));
     expect(message).toContain("cannot install yet");
     expect(message).toContain("Next.js Pages Router");
+    expect(message).toContain("Next.js App Router");
   });
 
   it("explains that the reviewer will validate the warning", () => {
     const root = makeProject({
-      "package.json": JSON.stringify({ dependencies: { next: "14.0.0" } }),
-      "app/helpers.ts": "export const noop = () => undefined;",
+      "package.json": JSON.stringify({ dependencies: { nuxt: "3.0.0" } }),
     });
     const message = unsupportedSsrWarningMessage(detectFramework(root));
     expect(message).toContain("reviewer validate");
-    expect(message).toContain("may not be a Next.js App Router");
+    expect(message).toContain("No nuxt.config found");
   });
 });
 

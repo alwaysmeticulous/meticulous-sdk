@@ -63,17 +63,35 @@ const FRAMEWORK_DETECTION: FrameworkDetection = {
   details: ["React SPA detected"],
 };
 
+const NEXT_APP_DETECTION: FrameworkDetection = {
+  framework: "nextjs-app",
+  rendering: "ssr",
+  isUnsupportedSsr: false,
+  unsupportedSsrConfidence: null,
+  appRouterConfirmed: true,
+  details: ["Next.js detected (router: app)"],
+};
+
+const NEXT_MIXED_DETECTION: FrameworkDetection = {
+  ...NEXT_APP_DETECTION,
+  appRouterConfirmed: false,
+  details: ["Next.js detected (router: both)"],
+};
+
 const buildContextFor = (options: {
   projectRoot: string;
   project?: Project | null;
   selectedApp?: DiscoveredApp;
+  frameworkDetection?: FrameworkDetection;
+  backendRecording?: boolean;
 }) =>
   buildOnboardContext({
     projectRoot: options.projectRoot,
     project: options.project ?? null,
     selectedApp: options.selectedApp ?? SELECTED_APP,
     selectedAppAbsolutePath: options.projectRoot,
-    frameworkDetection: FRAMEWORK_DETECTION,
+    frameworkDetection: options.frameworkDetection ?? FRAMEWORK_DETECTION,
+    backendRecording: options.backendRecording,
   });
 
 afterEach(() => {
@@ -83,6 +101,48 @@ afterEach(() => {
 });
 
 describe("buildOnboardContext", () => {
+  it("enables backend recording for a confirmed Next.js App Router by default", () => {
+    const projectRoot = makeRepo({});
+
+    expect(
+      buildContextFor({ projectRoot, frameworkDetection: NEXT_APP_DETECTION }),
+    ).toMatchObject({
+      backendRecordingEnabled: true,
+      backendRecordingReason: "app-router",
+    });
+    expect(
+      buildContextFor({
+        projectRoot,
+        frameworkDetection: NEXT_MIXED_DETECTION,
+      }),
+    ).toMatchObject({
+      backendRecordingEnabled: false,
+      backendRecordingReason: null,
+    });
+    expect(buildContextFor({ projectRoot })).toMatchObject({
+      backendRecordingEnabled: false,
+      backendRecordingReason: null,
+    });
+  });
+
+  it("lets --backend / --no-backend override the framework default", () => {
+    const projectRoot = makeRepo({});
+
+    expect(
+      buildContextFor({
+        projectRoot,
+        frameworkDetection: NEXT_APP_DETECTION,
+        backendRecording: false,
+      }).backendRecordingEnabled,
+    ).toBe(false);
+    expect(
+      buildContextFor({ projectRoot, backendRecording: true }),
+    ).toMatchObject({
+      backendRecordingEnabled: true,
+      backendRecordingReason: "flag",
+    });
+  });
+
   it("builds dashboard and GitHub secrets urls for a GitHub repo", () => {
     const projectRoot = makeRepo({
       remoteUrl: "git@github.com:acme/web.git",

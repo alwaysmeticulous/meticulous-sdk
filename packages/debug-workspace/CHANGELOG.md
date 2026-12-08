@@ -1,5 +1,14 @@
 # @alwaysmeticulous/debug-workspace
 
+## 3.18.0
+
+### Patch Changes
+
+- Updated dependencies [[`bb95098`](https://github.com/alwaysmeticulous/meticulous/commit/bb950989395be4c7db88e9235b51be3e63af546d), [`e2d7232`](https://github.com/alwaysmeticulous/meticulous/commit/e2d7232b9562f363d7337d349daf54c7f2db27cd), [`b4ba136`](https://github.com/alwaysmeticulous/meticulous/commit/b4ba1363b07231188be36c8197705dd948e275c2), [`13df24c`](https://github.com/alwaysmeticulous/meticulous/commit/13df24cb67873dd91f65de48bff118761c5ee06e), [`c143673`](https://github.com/alwaysmeticulous/meticulous/commit/c1436730f432de54e61b3b2087505565fc5190e2), [`b4ba136`](https://github.com/alwaysmeticulous/meticulous/commit/b4ba1363b07231188be36c8197705dd948e275c2)]:
+  - @alwaysmeticulous/client@3.18.0
+  - @alwaysmeticulous/common@3.18.0
+  - @alwaysmeticulous/downloading-helpers@3.18.0
+
 ## 3.17.0
 
 ### Patch Changes

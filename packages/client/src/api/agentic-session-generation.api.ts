@@ -299,6 +299,12 @@ export interface AgenticRunMockFallback {
      * the live backend because the case's last mocked retry passed.
      */
     commitSha?: string;
+    /**
+     * The live attempt's full report (steps, sessions, timeline facts), so its
+     * run can still be inspected. Set only when the mocked retry reported and
+     * the live attempt ran in this run.
+     */
+    report?: Omit<AgenticRunResultCase, "mockFallback">;
   };
 }
 
@@ -1747,6 +1753,8 @@ export interface AgentSwarmMemoryUse {
   path: string;
   /** One sentence on the work the entry saved the agent; older reports say how it was used. */
   how: string;
+  /** Set when the agent cited the entry from a memory__grep result without reading it. */
+  via?: "grep" | undefined;
 }
 
 /** A change an agent proposed to a memory entry; consolidation decides whether it lands. */
@@ -1802,6 +1810,8 @@ export interface AgentSwarmMemoryAgentFeedback {
   outcome?: string | undefined;
   relevance?: string | undefined;
   reads: string[];
+  /** Entry paths the agent's own memory__grep results showed; a use may cite them, an edit may not. */
+  grepHits?: string[] | undefined;
   used: AgentSwarmMemoryUse[];
   edits: AgentSwarmMemoryProposedEdit[];
   mismatches: AgentSwarmMemoryMismatch[];
@@ -3192,6 +3202,12 @@ export interface RecordedRequestDocument {
     status: number;
     headers: Array<{ name: string; value: string }>;
     content: { mimeType: string; text?: string; encoding?: string };
+    /**
+     * Whether `content.text` is the whole response body, as for `HarResponse._bodyComplete` in
+     * @alwaysmeticulous/api. Absent when unknown: requests stored before the field existed, and
+     * single operations of a batch whose response was cut off.
+     */
+    _bodyComplete?: boolean;
   };
 }
 

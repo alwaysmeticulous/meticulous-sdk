@@ -128,11 +128,11 @@ describe("assertSupportedSsr", () => {
     ...confident,
     unsupportedSsrConfidence: "ambiguous",
   };
-  const nextAppAmbiguous: FrameworkDetection = {
+  const nextApp: FrameworkDetection = {
     framework: "nextjs-app",
     rendering: "ssr",
-    isUnsupportedSsr: true,
-    unsupportedSsrConfidence: "ambiguous",
+    isUnsupportedSsr: false,
+    unsupportedSsrConfidence: null,
     details: ["Next.js detected (router: app)"],
   };
 
@@ -179,16 +179,11 @@ describe("assertSupportedSsr", () => {
     expect(promptForConfirmation).not.toHaveBeenCalled();
   });
 
-  it("asks whether to continue when Next.js App Router is detected", async () => {
+  it("lets Next.js App Router through without asking", async () => {
     isInteractive.mockReturnValue(true);
-    promptForConfirmation.mockResolvedValue(true);
 
-    await expect(check(nextAppAmbiguous)).resolves.toBeUndefined();
-    expect(promptForConfirmation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: "We think web (.) uses Next.js App Router. Continue anyway?",
-      }),
-    );
+    await expect(check(nextApp)).resolves.toBeUndefined();
+    expect(promptForConfirmation).not.toHaveBeenCalled();
   });
 
   it("stops an ambiguous detection when the user declines", async () => {

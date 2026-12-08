@@ -61,6 +61,17 @@ export interface OnboardContextJson {
   selectedAppPath: string;
   selectedAppName: string;
   selectedAppAbsolutePath: string;
+  /**
+   * Whether this install adds the Meticulous backend recorder to the server
+   * that renders the selected app (on by default for Next.js App Router).
+   */
+  backendRecordingEnabled: boolean;
+  /**
+   * Why backend recording is on: `"flag"` when the user passed `--backend`,
+   * `"app-router"` when the CLI turned it on for a detected App Router (the
+   * install agent drops it if the review finds otherwise). Null when off.
+   */
+  backendRecordingReason: "flag" | "app-router" | null;
   frameworkDetection: {
     framework: string;
     rendering: string;

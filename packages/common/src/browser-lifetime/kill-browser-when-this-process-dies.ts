@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "child_process";
+import { killLeftoverHelpers } from "./kill-leftover-helpers";
 
 /**
  * Waits for EOF on stdin, which comes when every process holding the pipe's
@@ -52,19 +53,6 @@ export const killBrowserWhenThisProcessDies = (
     watchdog.kill("SIGKILL");
     killLeftoverHelpers(pid);
   });
-};
-
-/**
- * A browser process that crashes can leave renderer or GPU helpers behind.
- * Its group id can't be reused while any of them is alive, and an empty
- * group just makes the kill fail.
- */
-const killLeftoverHelpers = (pgid: number): void => {
-  try {
-    process.kill(-pgid, "SIGKILL");
-  } catch {
-    // ESRCH: the group is already empty.
-  }
 };
 
 const liveWatchdogs = new Set<ChildProcess>();

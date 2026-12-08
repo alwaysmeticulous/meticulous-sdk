@@ -31,6 +31,10 @@ export const initSentry: (
         ? "development"
         : "production",
     ignoreErrors: ["ReplayKillingPossibleUserError"],
+    // A bundler can inline Sentry's ESM build into CommonJS output, and that
+    // build registers an ESM loader hook that CommonJS never needs. Sentry's
+    // CommonJS build never registers it.
+    registerEsmLoaderHooks: false,
   });
   return Promise.resolve();
 };

@@ -1,6 +1,6 @@
 {
   "name": "@alwaysmeticulous/remote-replay-launcher",
-  "version": "3.17.0",
+  "version": "3.18.0",
   "description": "Executes a remote replay on Meticulous' infrastructure",
   "license": "ISC",
   "main": "dist/index.js",
@@ -28,7 +28,6 @@
     "@sentry/node": "^10.3.0",
     "dockerode": "^5.0.0",
     "fast-zlib": "^2.0.1",
-    "loglevel": "^1.8.0",
     "p-limit": "^3.1.0",
     "tar": "^7.5.22"
   },

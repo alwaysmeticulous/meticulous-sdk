@@ -5,7 +5,10 @@ import {
   detectRepoUrl,
   parseGitHubRepo,
 } from "./git-repo-info";
-import type { FrameworkDetection } from "./detect-framework";
+import {
+  recommendsBackendRecording,
+  type FrameworkDetection,
+} from "./detect-framework";
 import { discoverFrontendApps, type DiscoveredApp } from "./discover-apps";
 import {
   METICULOUS_SIDE_SETUP_FILE,
@@ -25,6 +28,8 @@ export const buildOnboardContext = (options: {
   selectedApp: DiscoveredApp;
   selectedAppAbsolutePath: string;
   frameworkDetection: FrameworkDetection;
+  /** `--backend` / `--no-backend`; undefined means decide from the framework. */
+  backendRecording: boolean | undefined;
 }): OnboardContextJson => {
   const repoUrl = detectRepoUrl(options.projectRoot);
   const ciProvider = detectCiProvider(repoUrl);
@@ -71,7 +76,31 @@ export const buildOnboardContext = (options: {
     selectedAppPath: options.selectedApp.path,
     selectedAppName: options.selectedApp.name,
     selectedAppAbsolutePath: options.selectedAppAbsolutePath,
+    ...backendRecordingFields({
+      flag: options.backendRecording,
+      frameworkDetection: options.frameworkDetection,
+    }),
     frameworkDetection: options.frameworkDetection,
+  };
+};
+
+const backendRecordingFields = (options: {
+  flag: boolean | undefined;
+  frameworkDetection: FrameworkDetection;
+}): Pick<
+  OnboardContextJson,
+  "backendRecordingEnabled" | "backendRecordingReason"
+> => {
+  if (options.flag !== undefined) {
+    return {
+      backendRecordingEnabled: options.flag,
+      backendRecordingReason: options.flag ? "flag" : null,
+    };
+  }
+  const recommended = recommendsBackendRecording(options.frameworkDetection);
+  return {
+    backendRecordingEnabled: recommended,
+    backendRecordingReason: recommended ? "app-router" : null,
   };
 };
 

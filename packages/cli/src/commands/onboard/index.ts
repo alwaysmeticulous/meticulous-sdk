@@ -24,6 +24,7 @@ import { printOnboardSummary } from "./print-summary";
 import { assertSupportedSsr, resolveSelectedApp } from "./resolve-app";
 import { resolveSelectedAppAbsolutePath } from "./discover-apps";
 import { resolveOnboardProject } from "./resolve-project";
+import { detectInstallOutcome, snapshotRepo } from "./install-outcome";
 import { setupAgentIntegrations } from "./setup-agent-integrations";
 import { warnAboutInvalidCiYaml } from "./validate-ci-yaml";
 
@@ -39,6 +40,7 @@ interface OnboardOptions {
   auto: boolean;
   printOnly: boolean;
   skipSsrCheck: boolean;
+  backend: boolean | undefined;
 }
 
 const handler = async (options: OnboardOptions): Promise<void> => {
@@ -75,6 +77,7 @@ const handler = async (options: OnboardOptions): Promise<void> => {
     selectedApp,
     selectedAppAbsolutePath,
     frameworkDetection,
+    backendRecording: options.backend,
   });
 
   // Linking is optional for the install itself, but raise it before the first
@@ -88,6 +91,7 @@ const handler = async (options: OnboardOptions): Promise<void> => {
     frameworkDetection,
     projectRoot,
     workspaceDir,
+    backendFlag: options.backend,
   });
 
   const prompt =
@@ -114,6 +118,7 @@ const handler = async (options: OnboardOptions): Promise<void> => {
     return;
   }
 
+  const repoBeforeInstall = snapshotRepo(projectRoot);
   const exitCode = launchOnboardTool({
     workspaceDir,
     projectRoot,
@@ -127,6 +132,12 @@ const handler = async (options: OnboardOptions): Promise<void> => {
   printNextSteps({
     tool,
     context,
+    projectRoot,
+    outcome: detectInstallOutcome({
+      projectRoot,
+      before: repoBeforeInstall,
+      backendRecordingEnabled: context.backendRecordingEnabled,
+    }),
   });
   process.exitCode = exitCode;
 };
@@ -185,6 +196,13 @@ export const onboardCommand: CommandModule<unknown, OnboardOptions> = {
       description:
         "Only materialize the onboard workspace and print how to open Claude/Codex",
     },
+    backend: {
+      boolean: true,
+      description:
+        "Install the Meticulous backend recorder on the server that renders the app " +
+        "(records server-side data fetches so replays need no real backend). " +
+        "On by default for Next.js App Router; pass --no-backend to skip it.",
+    },
     skipSsrCheck: {
       boolean: true,
       default: false,
@@ -206,6 +224,7 @@ export const onboardCommand: CommandModule<unknown, OnboardOptions> = {
       auto: argv.auto,
       printOnly: argv.printOnly,
       skipSsrCheck: argv.skipSsrCheck,
+      backend: argv.backend,
     });
   }),
 };

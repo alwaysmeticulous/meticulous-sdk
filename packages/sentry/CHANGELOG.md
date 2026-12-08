@@ -1,5 +1,14 @@
 # @alwaysmeticulous/sentry
 
+## 3.18.0
+
+### Patch Changes
+
+- [#20735](https://github.com/alwaysmeticulous/meticulous/pull/20735) [`dd77e48`](https://github.com/alwaysmeticulous/meticulous/commit/dd77e48dc8fa100ae59d8924b29a525ae56d396c) Thanks [@narobertson42](https://github.com/narobertson42)! - The CLI bundle now includes workspace packages from their TypeScript sources, so unused code in their dependencies is tree-shaken. `dist/index.js` shrinks by about 2.3 MB (minified) and every command starts about 65 ms faster. `initSentry` no longer tries to register Sentry's ESM loader hook, which CommonJS programs never need.
+
+- Updated dependencies [[`b4ba136`](https://github.com/alwaysmeticulous/meticulous/commit/b4ba1363b07231188be36c8197705dd948e275c2), [`b4ba136`](https://github.com/alwaysmeticulous/meticulous/commit/b4ba1363b07231188be36c8197705dd948e275c2)]:
+  - @alwaysmeticulous/common@3.18.0
+
 ## 3.17.0
 
 ### Patch Changes

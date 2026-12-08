@@ -65,4 +65,8 @@ export {
 } from "./archive-compression.utils";
 export type { TarArchiveDecompression } from "./archive-compression.utils";
 export { ZstdFirstFrameFilter } from "./zstd-frame-check";
-export { launchBrowserTiedToThisProcess } from "./browser-lifetime";
+export {
+  BrowserLaunchError,
+  getBrowserLaunchStderr,
+  launchBrowserTiedToThisProcess,
+} from "./browser-lifetime";

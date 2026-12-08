@@ -18,6 +18,11 @@ export interface GetRegistryAuthResponse {
   alreadyUploaded?: boolean;
   testRun?: TestRun;
   message?: string;
+  /**
+   * Whether the project allows the client to look inside the image for
+   * companion assets when the upload names none. Absent from older backends.
+   */
+  autoDetectCompanionAssets?: boolean;
 }
 
 export const getRegistryAuth = async ({

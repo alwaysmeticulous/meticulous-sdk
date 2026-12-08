@@ -20,7 +20,6 @@
     "depcheck": "depcheck --ignores=\"tailwindcss\" --ignore-patterns=\"dist,out\""
   },
   "devDependencies": {
-    "@alwaysmeticulous/sdk-bundles-api": "workspace:*",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/highlight": "^1.2.12",
     "@types/node": "^20.9.0",

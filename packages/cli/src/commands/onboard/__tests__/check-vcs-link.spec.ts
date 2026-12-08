@@ -54,6 +54,8 @@ const baseContext = (
   selectedAppPath: ".",
   selectedAppName: "web",
   selectedAppAbsolutePath: "/tmp/web",
+  backendRecordingEnabled: false,
+  backendRecordingReason: null,
   frameworkDetection: null,
   ...overrides,
 });

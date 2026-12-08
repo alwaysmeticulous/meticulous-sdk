@@ -581,9 +581,6 @@ importers:
       fast-zlib:
         specifier: ^2.0.1
         version: 2.0.1
-      loglevel:
-        specifier: ^1.8.0
-        version: 1.9.2
       p-limit:
         specifier: ^3.1.0
         version: 3.1.0
@@ -600,9 +597,6 @@ importers:
 
   packages/replay-debugger-ui:
     devDependencies:
-      '@alwaysmeticulous/sdk-bundles-api':
-        specifier: workspace:*
-        version: link:../sdk-bundles-api
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.5(vite@8.3.8(@types/node@20.19.27)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.46.2)(yaml@2.9.0))

@@ -1,5 +1,23 @@
 # @alwaysmeticulous/client
 
+## 3.18.0
+
+### Minor Changes
+
+- [#20861](https://github.com/alwaysmeticulous/meticulous/pull/20861) [`bb95098`](https://github.com/alwaysmeticulous/meticulous/commit/bb950989395be4c7db88e9235b51be3e63af546d) Thanks [@alexivanov](https://github.com/alexivanov)! - `ci upload-container` can now find companion assets inside the uploaded image when none are given. Today it recognises a built Next.js app (`.next/BUILD_ID`) and serves its `.next/static` for `^<basePath>/_next/static/`. It only does so for projects where Meticulous has turned this on (`autoDetectCompanionAssets` in the `registry/auth` response, which older backends don't send). Pass `--no-autoDetectCompanionAssets` (or `autoDetectCompanionAssets: false` to `uploadContainer`) to opt out. Explicit `--companionAssets*` flags still take precedence. If detection or the extra upload fails, the container is uploaded without companion assets, as before.
+
+- [#20778](https://github.com/alwaysmeticulous/meticulous/pull/20778) [`e2d7232`](https://github.com/alwaysmeticulous/meticulous/commit/e2d7232b9562f363d7337d349daf54c7f2db27cd) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - `HarResponse` has a new optional `_bodyComplete` field: `true` when the recorder read the response body to its end, `false` when `content.text` holds only part of it (the request was aborted or failed mid-body, or the response was still streaming), and absent for responses recorded before the field existed. `RecordedRequestDocument.response` from `getRecordedRequest` carries the same field.
+
+### Patch Changes
+
+- [#20717](https://github.com/alwaysmeticulous/meticulous/pull/20717) [`13df24c`](https://github.com/alwaysmeticulous/meticulous/commit/13df24cb67873dd91f65de48bff118761c5ee06e) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Add an optional `via` to `AgentSwarmMemoryUse`, set to `"grep"` when an agent cited an entry it only saw in a `memory__grep` result, and an optional `grepHits` to `AgentSwarmMemoryAgentFeedback`: the entries the agent's `memory__grep` calls showed.
+
+- [#20741](https://github.com/alwaysmeticulous/meticulous/pull/20741) [`c143673`](https://github.com/alwaysmeticulous/meticulous/commit/c1436730f432de54e61b3b2087505565fc5190e2) Thanks [@OCzarnecki](https://github.com/OCzarnecki)! - `AgenticRunMockFallback.liveAttempt` gains an optional `report`: the full report of the blocked live-backend attempt that a completed mocked retry replaced.
+
+- Updated dependencies [[`57344a0`](https://github.com/alwaysmeticulous/meticulous/commit/57344a08ea70d86dc90c0f9a5df432382a5bcfe6), [`e2d7232`](https://github.com/alwaysmeticulous/meticulous/commit/e2d7232b9562f363d7337d349daf54c7f2db27cd), [`b4ba136`](https://github.com/alwaysmeticulous/meticulous/commit/b4ba1363b07231188be36c8197705dd948e275c2), [`b4ba136`](https://github.com/alwaysmeticulous/meticulous/commit/b4ba1363b07231188be36c8197705dd948e275c2)]:
+  - @alwaysmeticulous/api@3.18.0
+  - @alwaysmeticulous/common@3.18.0
+
 ## 3.17.0
 
 ### Minor Changes

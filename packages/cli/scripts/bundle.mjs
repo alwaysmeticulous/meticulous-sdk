@@ -1,4 +1,4 @@
-import { cpSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { builtinModules, createRequire } from "node:module";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,26 +10,76 @@ const require = createRequire(import.meta.url);
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = join(packageRoot, "dist");
 
-const result = await build({
+// Shared by the index bundle and the dist/main.js entrypoint.
+const commonBuildOptions = {
   absWorkingDir: packageRoot,
   bundle: true,
-  entryPoints: [{ in: "src/index.ts", out: "index" }],
-  // Read by src/bundled-assets.ts to locate the assets copied below.
-  define: { "process.env.METICULOUS_CLI_BUNDLED": '"true"' },
   format: "cjs",
-  // keepNames keeps function and class names in stack traces. Identifiers are
-  // not minified: that made startup slower, not faster, in our measurements.
-  keepNames: true,
   legalComments: "external",
   // Node prints the whole source line of an uncaught error to stderr, so keep
   // minified lines short.
   lineLimit: 1000,
-  metafile: true,
+  // Identifiers are not minified: that made startup slower, not faster, in our
+  // measurements.
   minifySyntax: true,
   minifyWhitespace: true,
   outdir: "dist",
   platform: "node",
+  sourcemap: true,
+  sourcesContent: false,
+  target: "node18",
+};
+
+const result = await build({
+  ...commonBuildOptions,
+  entryPoints: [{ in: "src/index.ts", out: "index" }],
+  // Read by src/bundled-assets.ts to locate the assets copied below.
+  define: { "process.env.METICULOUS_CLI_BUNDLED": '"true"' },
+  // Keeps function and class names in stack traces.
+  keepNames: true,
+  metafile: true,
   plugins: [
+    {
+      // esbuild only tree-shakes ES modules reached through `import`. Workspace
+      // packages are published as tsc CommonJS, whose `require()`s pull each
+      // dependency's whole CommonJS build into the bundle. Bundling them from
+      // src/ instead lets their imports resolve to ESM builds. Packages
+      // without a matching src/ file (replay-debugger-ui) stay on dist/.
+      name: "workspace-sources",
+      setup(build) {
+        build.onResolve(
+          { filter: /^@alwaysmeticulous\// },
+          async ({ path, kind, resolveDir, importer, pluginData }) => {
+            if (pluginData === "workspace-sources:resolved") {
+              return undefined;
+            }
+            const resolved = await build.resolve(path, {
+              importer,
+              kind,
+              pluginData: "workspace-sources:resolved",
+              resolveDir,
+            });
+            if (
+              resolved.errors.length > 0 ||
+              resolved.path.includes(`${sep}node_modules${sep}`)
+            ) {
+              return undefined;
+            }
+            const match = /^(.*)[\\/]dist[\\/](.*)\.js$/u.exec(resolved.path);
+            const source = [".ts", ".tsx"]
+              .map((extension) =>
+                match == null
+                  ? null
+                  : join(match[1], "src", `${match[2]}${extension}`),
+              )
+              .find((candidate) => candidate != null && existsSync(candidate));
+            return source == null
+              ? undefined
+              : { path: source, sideEffects: resolved.sideEffects };
+          },
+        );
+      },
+    },
     {
       // Both packages expose ESM entrypoints to `import`, but their CommonJS
       // entrypoints bundle more reliably for a CommonJS executable.
@@ -71,9 +121,6 @@ const result = await build({
       },
     },
   ],
-  sourcemap: true,
-  sourcesContent: false,
-  target: "node18",
 });
 
 const optionalRuntimeImports = new Set([
@@ -162,11 +209,13 @@ if (pacInputs.length > 0) {
 }
 
 // bin/meticulous, CI configs and scripts run dist/main.js directly, so it stays
-// the CLI entrypoint; the code itself lives once, in the index bundle.
-writeFileSync(
-  join(distDir, "main.js"),
-  '"use strict";\nrequire("./index.js").main();\n',
-);
+// the CLI entrypoint. It holds only the pre-load setup and requires the index
+// bundle, so the CLI's code lives once.
+await build({
+  ...commonBuildOptions,
+  entryPoints: [{ in: "src/cli-entrypoint.ts", out: "main" }],
+  external: ["./index"],
+});
 
 // tsc emits a declaration for every source file, but the published types only
 // need those reachable from dist/index.d.ts; the code itself is in the bundle.

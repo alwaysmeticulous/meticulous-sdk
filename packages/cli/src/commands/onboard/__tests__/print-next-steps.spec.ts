@@ -39,6 +39,76 @@ describe("printNextSteps", () => {
     expect(output).not.toContain("simulate");
   });
 
+  it("asks for backend testing before any recording when the backend recorder is installed", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    printNextSteps({
+      tool: "claude",
+      context: { ...baseContext, backendRecordingEnabled: true },
+    });
+
+    const lines = stripAnsi(log.mock.calls.flat().join("\n")).split("\n");
+    const backendStep = lines.findIndex((line) =>
+      line.includes("Before you record any sessions"),
+    );
+    const recordStep = lines.findIndex((line) => line.includes("click around"));
+    expect(backendStep).toBeGreaterThan(-1);
+    expect(backendStep).toBeLessThan(recordStep);
+    expect(lines[backendStep]).toContain("turn on backend testing");
+    expect(lines[backendStep]).toMatch(/^\s+1\. /);
+  });
+
+  it("asks for the commit when the install left its changes uncommitted", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    printNextSteps({
+      tool: "claude",
+      context: baseContext,
+      projectRoot: "/repo",
+      outcome: { changes: "uncommitted", missingBackendRecorderDependency: [] },
+    });
+
+    const output = stripAnsi(log.mock.calls.flat().join("\n"));
+    expect(output).toContain(
+      "The install left its changes uncommitted in /repo: review them, commit them on a new branch",
+    );
+    expect(output).toContain("On that branch, start your local app");
+    expect(output).not.toContain("On this branch");
+  });
+
+  it("gives the command for a backend recorder import with no dependency", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    printNextSteps({
+      tool: "claude",
+      context: { ...baseContext, backendRecordingEnabled: true },
+      outcome: {
+        changes: "unknown",
+        missingBackendRecorderDependency: [
+          {
+            packageDir: "apps/web",
+            installCommand:
+              "cd apps/web && pnpm add @alwaysmeticulous/backend-recorder-launcher@latest",
+          },
+        ],
+      },
+    });
+
+    const output = stripAnsi(log.mock.calls.flat().join("\n"));
+    expect(output).toContain(
+      "Add @alwaysmeticulous/backend-recorder-launcher to apps/web: run cd apps/web && pnpm add @alwaysmeticulous/backend-recorder-launcher@latest.",
+    );
+    expect(output).toContain("On this branch, start your local app");
+  });
+
+  it("omits the backend testing step without the backend recorder", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    printNextSteps({ tool: "claude", context: baseContext });
+
+    expect(log.mock.calls.flat().join("\n")).not.toContain("backend testing");
+  });
+
   it("prints the whole tokens url on both token steps", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
 

@@ -18,6 +18,7 @@ export const uploadContainerAndTriggerTestRun = async ({
   containerEnv,
   containerHealthCheckEndpoint,
   companionAssets,
+  autoDetectCompanionAssets,
   projectId,
   debugContext,
 }: UploadContainerAndTriggerTestRunOptions): Promise<UploadAndTriggerTestRunResult> => {
@@ -32,6 +33,7 @@ export const uploadContainerAndTriggerTestRun = async ({
     containerEnv,
     containerHealthCheckEndpoint,
     ...(companionAssets ? { companionAssets } : {}),
+    ...(autoDetectCompanionAssets != null ? { autoDetectCompanionAssets } : {}),
     ...(projectId ? { projectId } : {}),
     ...(debugContext ? { debugContext } : {}),
   });

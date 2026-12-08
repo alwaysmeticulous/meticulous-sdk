@@ -44,6 +44,8 @@ const materializeInto = (projectRoot: string): string =>
       selectedAppPath: ".",
       selectedAppName: "app",
       selectedAppAbsolutePath: projectRoot,
+      backendRecordingEnabled: false,
+      backendRecordingReason: null,
       frameworkDetection: null,
     },
   });

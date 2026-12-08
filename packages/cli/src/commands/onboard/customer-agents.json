@@ -1,6 +1,7 @@
 {
   "customerAgentNames": [
     "auth-setup",
+    "backend-recorder-installation",
     "ci-setup",
     "csp-setup",
     "false-positive-prevention",

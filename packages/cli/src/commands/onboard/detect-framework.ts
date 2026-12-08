@@ -25,10 +25,16 @@ export type UnsupportedSsrConfidence = "high" | "ambiguous";
 export interface FrameworkDetection {
   framework: FrameworkKind;
   rendering: RenderingMode;
-  /** True when SSR is detected and it is not Next.js Pages SSR. */
+  /** True when SSR is detected and it is not Next.js (Pages or App Router). */
   isUnsupportedSsr: boolean;
   /** Null unless `isUnsupportedSsr` is true. */
   unsupportedSsrConfidence: UnsupportedSsrConfidence | null;
+  /**
+   * Set only for `nextjs-app`: true when a root layout marks the App Router and
+   * no `pages/` directory competes with it. A mixed or layout-less `app/` may
+   * still be served by the Pages Router.
+   */
+  appRouterConfirmed?: boolean;
   details: string[];
 }
 
@@ -233,26 +239,28 @@ export const detectFramework = (projectRoot: string): FrameworkDetection => {
       };
     }
     if (router === "app" || router === "both") {
-      details.push(
-        "Next.js App Router SSR is not supported by the Meticulous onboard wizard yet",
-      );
-      // Even when a root layout strongly indicates App Router, let the user
-      // override the heuristic: the reviewer can validate the setup before
-      // applying any changes.
+      // App Router renders on the server (server components, route handlers,
+      // server actions). The install covers that with the backend recorder,
+      // which records the server's outbound calls and answers them in replay.
       if (router === "both") {
         details.push(
-          "Both `pages/` and `app/` exist — the app may still be Pages Router",
+          "Both `pages/` and `app/` exist — the backend recorder is off unless you pass --backend",
         );
       } else if (!hasAppRouterMarker) {
         details.push(
-          "No root layout found — the `app/` directory may not be a Next.js App Router",
+          "No root layout found — the backend recorder is off unless you pass --backend",
+        );
+      } else {
+        details.push(
+          "Next.js App Router: the install adds the Meticulous backend recorder for its server-side rendering",
         );
       }
       return {
         framework: "nextjs-app",
         rendering: "ssr",
-        isUnsupportedSsr: true,
-        unsupportedSsrConfidence: "ambiguous",
+        isUnsupportedSsr: false,
+        unsupportedSsrConfidence: null,
+        appRouterConfirmed: router === "app" && hasAppRouterMarker,
         details,
       };
     }
@@ -361,6 +369,18 @@ export const detectFramework = (projectRoot: string): FrameworkDetection => {
   };
 };
 
+/**
+ * Whether the onboarding run should install the backend recorder on the app's
+ * server by default. Next.js App Router renders on the server, so without it a
+ * replay has nothing to answer the server's own data fetches with. Only a
+ * confirmed App Router counts: a mixed or layout-less `app/` directory may be
+ * a Pages Router app, which `--backend` can still opt into.
+ */
+export const recommendsBackendRecording = (
+  detection: FrameworkDetection,
+): boolean =>
+  detection.framework === "nextjs-app" && detection.appRouterConfirmed === true;
+
 /** Shown before asking whether to continue with a detected unsupported setup. */
 export const unsupportedSsrWarningMessage = (
   detection: FrameworkDetection,
@@ -371,9 +391,9 @@ export const unsupportedSsrWarningMessage = (
     `Detected: framework=${detection.framework}, rendering=${detection.rendering}`,
     ...detection.details.map((d) => `  - ${d}`),
     "",
-    "The Meticulous onboard wizard supports CSR / SPA / static / SSG apps and Next.js Pages Router.",
+    "The Meticulous onboard wizard supports CSR / SPA / static / SSG apps and Next.js (Pages Router and App Router).",
     "You can continue and have the install reviewer validate this detection before making changes.",
-    "If it confirms SSR outside Next.js Pages, the install may need guided setup.",
+    "If it confirms SSR outside Next.js, the install may need guided setup.",
   ].join("\n");
 
 export const unsupportedSsrMessage = (detection: FrameworkDetection): string =>
@@ -386,8 +406,9 @@ export const unsupportedSsrMessage = (detection: FrameworkDetection): string =>
     "The Meticulous onboard wizard currently supports:",
     "  - CSR / SPA / static / SSG apps (including Remix, Nuxt, or SvelteKit when SSR is disabled)",
     "  - Next.js Pages Router (including getServerSideProps)",
+    "  - Next.js App Router (server rendering is covered by the Meticulous backend recorder)",
     "",
-    "SSR setups outside Next.js Pages (e.g. Next.js App Router SSR, Remix/Nuxt/SvelteKit with SSR,",
-    "or custom Node SSR) need a guided install. Contact support or your Meticulous FDE,",
+    "SSR setups outside Next.js (e.g. Remix/Nuxt/SvelteKit with SSR, or custom Node SSR)",
+    "need a guided install. Contact support or your Meticulous FDE,",
     "or see https://app.meticulous.ai/docs/onboarding-guide",
   ].join("\n");

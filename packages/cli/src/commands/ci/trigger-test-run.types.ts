@@ -38,6 +38,11 @@ export interface TriggerTestRunOptions {
   /** A path to a file or directory inside the uploaded image (e.g. `/app/dist`). */
   companionAssetsPathInImage?: string | undefined;
   companionAssetsRegex?: string | undefined;
+  /**
+   * When no companion assets are given, look inside the image for some (if
+   * the project allows it). Defaults to true.
+   */
+  autoDetectCompanionAssets?: boolean | undefined;
 
   // Common
   waitForBase: boolean;

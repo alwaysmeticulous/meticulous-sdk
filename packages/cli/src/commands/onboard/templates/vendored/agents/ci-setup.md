@@ -149,6 +149,28 @@ enabled for this run. When it does:
 7. **Ordering note in prose:** the backend recorder step must be applied before the first
    CI run is expected to replay backend sessions — without it the image has no recorder to
    put into replay mode.
+8. **Server-side source maps in the image.** At replay the recorder measures which server
+   code each session runs and maps it back to repository files through the server bundle's
+   source maps; without them backend coverage names only build output and is dropped. So
+   when the server code is compiled or bundled (TypeScript, Next.js, Vite SSR, esbuild,
+   webpack), the Meticulous build must emit server source maps too, not just browser ones
+   (Source maps item below):
+   - Next.js → `experimental.serverSourceMaps: true` in `next.config.js`, alongside
+     `productionBrowserSourceMaps`. With `output: "standalone"`, Next's file tracing leaves
+     the `*.map` files out of `.next/standalone`: add a step before the image build that
+     copies them in, e.g.
+     `rsync -a --include='*/' --include='*.map' --exclude='*' <app>/.next/server/ <app>/.next/standalone/<app path>/.next/server/`.
+   - Vite SSR (React Router, Remix, TanStack Start, SvelteKit, Nuxt) → `--sourcemap` /
+     `build.sourcemap: true` covers the SSR build as well; make sure no SSR-specific
+     override sets it to `false`.
+   - `tsc` → `"sourceMap": true`; esbuild / tsup → `sourcemap: true`; webpack →
+     `devtool: "source-map"`.
+
+   The recorder finds each map through the script's `//# sourceMappingURL=` comment and
+   reads it from disk, so never use hidden source maps (`"hidden"`,
+   `hidden-source-map`), never let a step such as Sentry's `filesToDeleteAfterUpload`
+   delete them, and make sure the Dockerfile copies the `.map` files next to the server
+   scripts. Plain JavaScript run from the repo as-is needs nothing.
 
 ## Reference Docs
 
@@ -738,6 +760,9 @@ before returning:
    you do need a one-line config change:
    - Next.js → `productionBrowserSourceMaps: true` in `next.config.js`.
    - Vue CLI → `productionSourceMap: true` in `vue.config.js`.
+
+   When backend recording is enabled, server-side source maps are required as well: see
+   rule 8 of **HARD RULES — backend recording enabled**.
 
    Don't restate the rationale, serving requirements, or Cloud Replay caveat in the
    customer plan — link to the **Enable source maps (recommended)** expand instead. If

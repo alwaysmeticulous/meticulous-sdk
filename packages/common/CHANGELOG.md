@@ -1,5 +1,15 @@
 # @alwaysmeticulous/common
 
+## 3.18.0
+
+### Minor Changes
+
+- [#20512](https://github.com/alwaysmeticulous/meticulous/pull/20512) [`b4ba136`](https://github.com/alwaysmeticulous/meticulous/commit/b4ba1363b07231188be36c8197705dd948e275c2) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - Over the CDP pipe (its default), `launchBrowserTiedToThisProcess` now rejects a failed launch with a `BrowserLaunchError` whose `stderr` holds the browser's output up to the failure, which Puppeteer leaves out of pipe launch errors; `getBrowserLaunchStderr(error)` reads it from a failed launch over either the pipe or a debugging port. It also kills the helpers a crashed browser leaves in its process group, as the debugging-port watchdog already does.
+
+### Patch Changes
+
+- [#20512](https://github.com/alwaysmeticulous/meticulous/pull/20512) [`b4ba136`](https://github.com/alwaysmeticulous/meticulous/commit/b4ba1363b07231188be36c8197705dd948e275c2) Thanks [@AlexKuhnle](https://github.com/AlexKuhnle)! - `launchBrowserTiedToThisProcess` now types its options as the given `launch` function's options, so any of them can be passed on their own (e.g. only `headless`), and misspelled ones are rejected. Over the CDP pipe, a browser that doesn't answer on the pipe within the launch `timeout` (default 30 s) is now killed and the launch rejected, as it already was over a debugging port.
+
 ## 3.17.0
 
 ### Minor Changes

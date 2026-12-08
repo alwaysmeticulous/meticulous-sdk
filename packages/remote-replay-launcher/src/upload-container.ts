@@ -1,5 +1,4 @@
 import type {
-  CompanionAssetsInfo,
   TestRun,
   TestRunTriggerDebugContext,
 } from "@alwaysmeticulous/api";
@@ -21,17 +20,15 @@ import {
 } from "@alwaysmeticulous/common";
 import * as Sentry from "@sentry/node";
 import type Docker from "dockerode";
+import { uploadGitDiffToS3 } from "./asset-upload-utils";
 import {
-  uploadAssets,
-  uploadAssetsFromTarStream,
-  uploadAssetsFromZip,
-  uploadGitDiffToS3,
-} from "./asset-upload-utils";
+  uploadAutoDetectedCompanionAssets,
+  uploadCompanionAssets,
+} from "./companion-assets/upload-companion-assets";
 import { withCompletedUpload } from "./completed-upload";
 import {
   getDockerClient,
   getImageInfo,
-  getTarStreamFromImage,
   pushImage,
   tagImage,
   verifyDockerConnection,
@@ -58,6 +55,13 @@ export interface UploadContainerOptions extends ProjectIdentifier {
   containerEnv?: ContainerEnvVariable[] | undefined;
   containerHealthCheckEndpoint?: string | undefined;
   companionAssets?: CompanionAssetsOptions | undefined;
+  /**
+   * When `companionAssets` is unset, look inside the image for static files
+   * to serve as companion assets (today a Next.js app's `.next/static`).
+   * Only happens when the project's `autoDetectCompanionAssets` setting is
+   * on; pass false to opt out even then. Defaults to true.
+   */
+  autoDetectCompanionAssets?: boolean | undefined;
   debugContext?: TestRunTriggerDebugContext;
 }
 
@@ -83,7 +87,10 @@ export interface PushContainerImageResult {
 }
 
 type PushContainerImageOrReuseResult =
-  | PushContainerImageResult
+  | (PushContainerImageResult & {
+      /** Whether the project allows companion assets to be auto-detected. */
+      projectAllowsAutoDetection: boolean;
+    })
   | {
       alreadyUploaded: true;
       client: ReturnType<typeof createClient>;
@@ -206,7 +213,12 @@ const pushContainerImageWithDeduplication = async ({
   // repeat it here.
   await pushImage(docker, imageReference, authconfig);
 
-  return { client, uploadId, imageReference };
+  return {
+    client,
+    uploadId,
+    imageReference,
+    projectAllowsAutoDetection: registryAuth.autoDetectCompanionAssets === true,
+  };
 };
 
 export const uploadContainer = async ({
@@ -220,6 +232,7 @@ export const uploadContainer = async ({
   containerEnv,
   containerHealthCheckEndpoint,
   companionAssets,
+  autoDetectCompanionAssets,
   projectId,
   debugContext,
 }: UploadContainerOptions): Promise<UploadContainerResult> => {
@@ -248,7 +261,8 @@ export const uploadContainer = async ({
       ...(pushResult.message ? { message: pushResult.message } : {}),
     };
   }
-  const { client, uploadId, imageReference } = pushResult;
+  const { client, uploadId, imageReference, projectAllowsAutoDetection } =
+    pushResult;
 
   logProgress(
     `Completing container upload ${uploadId} for commit ${commitSha} and triggering test run...`,
@@ -263,50 +277,22 @@ export const uploadContainer = async ({
     });
   }
 
-  let companionAssetsInfo: CompanionAssetsInfo | undefined = undefined;
-  if (companionAssets) {
-    const { folder, zip, pathInImage, regex } = companionAssets;
-    logProgress(
-      `Uploading companion assets from ${folder ?? zip ?? pathInImage}`,
-    );
-    const opts = {
-      apiToken: apiToken_,
-      commitSha,
-      waitForBase: false,
-      rewrites: [],
-      createDeployment: false,
-      ...projectIdentifier,
-    };
-    const result = folder
-      ? await uploadAssets({
-          ...opts,
-          appDirectory: folder,
-          warnIfNoIndexHtml: false,
+  const companionAssetsInfo = companionAssets
+    ? await uploadCompanionAssets({
+        companionAssets,
+        apiToken: apiToken_,
+        commitSha,
+        localImageTag,
+        projectId,
+      })
+    : autoDetectCompanionAssets !== false && projectAllowsAutoDetection
+      ? await uploadAutoDetectedCompanionAssets({
+          apiToken: apiToken_,
+          commitSha,
+          localImageTag,
+          projectId,
         })
-      : zip
-        ? await uploadAssetsFromZip({ ...opts, zipPath: zip })
-        : pathInImage
-          ? await uploadAssetsFromTarStream({
-              ...opts,
-              tarStream: await getTarStreamFromImage(
-                getDockerClient(),
-                localImageTag,
-                pathInImage,
-              ),
-            })
-          : undefined;
-    if (!result) {
-      throw new Error(
-        "Expected one of folder, zip, or pathInImage to be provided!",
-      );
-    }
-    companionAssetsInfo = {
-      deploymentUploadId: result.uploadId,
-      regex,
-      archiveType: result.archiveType,
-    };
-    logProgress(`Companion assets uploaded with ID: ${result.uploadId}`);
-  }
+      : undefined;
 
   const completeContainerArgs = {
     client,

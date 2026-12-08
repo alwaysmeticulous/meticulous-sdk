@@ -4,6 +4,10 @@ import chalk from "chalk";
 import select from "@inquirer/select";
 import { METICULOUS_APP_URL } from "./build-context";
 import {
+  BACKEND_RECORDER_PACKAGE,
+  type InstallOutcome,
+} from "./install-outcome";
+import {
   GITHUB_ACTIONS_DOCS_URL,
   METICULOUS_DOCS_BASE_URL,
   METICULOUS_DOCS_HOST,
@@ -23,10 +27,13 @@ const ONBOARD_PROMPT_BASE =
   "`.meticulous-onboard/.claude/onboard-context.json` — they define the workflow, the " +
   "customer-facing specialist agents in `.claude/agents/`, and the project context. " +
   "stay scoped to `selectedAppPath` from onboard-context.json (the cli already asked which " +
-  "monorepo app to use when needed). if review finds ssr that is not next.js pages router " +
-  "ssr, say so and let the user decide before you apply anything — the cli already asked the " +
-  "user whether to continue despite its ssr warning, so validate it and do not abort on your " +
-  "own guess. " +
+  "monorepo app to use when needed). next.js app router is supported: when " +
+  "`backendRecordingEnabled` is true in onboard-context.json, also install the meticulous " +
+  "backend recorder on the server that renders the app, following the backend steps in " +
+  "CLAUDE.md (dispatch `backend-recorder-installation`, upload-container ci). if review " +
+  "finds ssr outside next.js, say so and let the user decide before you apply anything — the " +
+  "cli already asked the user whether to continue despite its ssr warning, so validate it " +
+  "and do not abort on your own guess. " +
   "steps: (1) run the reviewer agent first (scoped to the selected app) and wait for its " +
   "structured summary; " +
   "(2) if `isMonorepo` is true but `selectedAppPath` is missing, ask which app to onboard " +
@@ -80,7 +87,7 @@ const ONBOARD_PROMPT_BASE =
  */
 export const defaultOnboardPrompt = (options: { headless: boolean }): string =>
   options.headless
-    ? `${ONBOARD_PROMPT_BASE} this run is non-interactive: post the plan in step 4 for the record and continue without waiting for approval.`
+    ? `${ONBOARD_PROMPT_BASE} this run is non-interactive: post the plan in step 4 for the record and continue without waiting for approval, and never stop to ask a question — where CLAUDE.md says to ask, take the default it names for headless runs and say so in the plan.`
     : ONBOARD_PROMPT_BASE;
 
 /**
@@ -284,9 +291,13 @@ const launchAgent = (options: {
 
 export const printNextSteps = (options: {
   tool: OnboardTool;
+  /** What the agent left in the repo; omitted when it was not checked. */
+  outcome?: InstallOutcome;
+  projectRoot?: string;
   context: {
     orgAndProject: string | null;
     meticulousSideSetupPath: string;
+    backendRecordingEnabled?: boolean;
     meticulousTokensUrl: string | null;
     meticulousSessionsUrl: string | null;
     secretsUrl: string | null;
@@ -311,15 +322,32 @@ export const printNextSteps = (options: {
     : `${chalk.cyan(METICULOUS_APP_URL)} (your project → Settings → Tokens)`;
   const secretsLabel = context.secretsUrlLabel ?? "your CI secrets";
 
+  const backendRecordingEnabled = context.backendRecordingEnabled === true;
+  const sideSetupStep = meticulousSideSetupStep(
+    context.meticulousSideSetupPath,
+    backendRecordingEnabled,
+  );
+  const uncommitted = options.outcome?.changes === "uncommitted";
+
   const steps = [
+    // Backend data attaches to sessions only at ingestion, so this comes
+    // before anything that could lead to a recording.
+    backendRecordingEnabled ? sideSetupStep : null,
     `In ${TOOL_LABEL[tool]}, authenticate the Meticulous MCP when prompted (browser OAuth).`,
-    `Get the recording token from ${tokensLocation} and put it in a build-time frontend env var (it is a public, read-only token).`,
+    ...(options.outcome?.missingBackendRecorderDependency ?? []).map(
+      missingDependencyStep,
+    ),
+    `Get the recording token from ${tokensLocation} and set it wherever the install left a placeholder or env var for it (it is a public, read-only token). Skip this if the recorder already has your token.`,
     `Get the project API token from ${tokensLocation} and store it in ${secretsLabel}${
       context.secretsUrl ? ` (${chalk.cyan(context.secretsUrl)})` : ""
     } for ${chalk.cyan(projectLabel)}.`,
     unresolvedVcsLinkStep(context),
-    meticulousSideSetupStep(context.meticulousSideSetupPath),
-    recordLocalSessionStep(context.meticulousSessionsUrl),
+    backendRecordingEnabled ? null : sideSetupStep,
+    uncommitted ? uncommittedChangesStep(options.projectRoot) : null,
+    recordLocalSessionStep(
+      context.meticulousSessionsUrl,
+      uncommitted ? "that branch" : "this branch",
+    ),
     "Merge the PR once a session shows up.",
   ].filter((step): step is string => step !== null);
 
@@ -331,8 +359,25 @@ export const printNextSteps = (options: {
   console.log("");
 };
 
-/** Surfaces the hand-back file when the agent found work for us to do. */
-const meticulousSideSetupStep = (setupPath: string): string | null => {
+/**
+ * Surfaces the hand-back file when the agent found work for us to do. With the
+ * backend recorder installed it must be acted on before recording starts:
+ * backend data attaches to sessions only at ingestion, so sessions recorded
+ * before backend testing is on never get it.
+ */
+const meticulousSideSetupStep = (
+  setupPath: string,
+  backendRecordingEnabled: boolean,
+): string | null => {
+  if (backendRecordingEnabled) {
+    const file = existsSync(setupPath)
+      ? ` Send ${chalk.cyan(setupPath)} to your Meticulous contact (or support@meticulous.ai); it lists what to turn on.`
+      : " Ask your Meticulous contact (or support@meticulous.ai) to turn on backend testing for this project.";
+    return (
+      `${chalk.yellow("Before you record any sessions")}, have Meticulous turn on backend testing: ` +
+      `sessions recorded earlier never get their server-side data.${file}`
+    );
+  }
   if (!existsSync(setupPath)) {
     return null;
   }
@@ -342,15 +387,34 @@ const meticulousSideSetupStep = (setupPath: string): string | null => {
   );
 };
 
-const recordLocalSessionStep = (sessionsUrl: string | null): string => {
+const recordLocalSessionStep = (
+  sessionsUrl: string | null,
+  branch: "this branch" | "that branch",
+): string => {
   const where = sessionsUrl
     ? chalk.cyan(sessionsUrl)
     : `${chalk.cyan(METICULOUS_APP_URL)} (your project → Sessions)`;
   return (
-    "On this branch, start your local app with the recording token set, click around, " +
+    `On ${branch}, start your local app with the recording token set, click around, ` +
     `then confirm a session appears at ${where}.`
   );
 };
+
+/** The agent edited the repo but could not commit (e.g. a headless run without git). */
+const uncommittedChangesStep = (projectRoot: string | undefined): string =>
+  `${chalk.yellow("The install left its changes uncommitted")}${
+    projectRoot ? ` in ${chalk.cyan(projectRoot)}` : ""
+  }: review them, commit them on a new branch and open a pull request.`;
+
+/** The agent imported the launcher but could not run the package manager to add it. */
+const missingDependencyStep = (missing: {
+  packageDir: string;
+  installCommand: string;
+}): string =>
+  `${chalk.yellow(
+    `Add ${BACKEND_RECORDER_PACKAGE} to ${missing.packageDir === "." ? "the app" : missing.packageDir}`,
+  )}: run ${chalk.cyan(missing.installCommand)}. ` +
+  "The install imports it but could not run your package manager, so the app will not build until you do.";
 
 const unresolvedVcsLinkStep = (context: {
   ciProvider:
